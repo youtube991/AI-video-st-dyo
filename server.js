@@ -11,7 +11,7 @@ app.use(express.static(path.join(__dirname, "public")));
 
 const projects = new Map();
 
-app.get("/api/health", (_req, res) => res.json({ ok: true, app: "AI Video Studio", version: "0.4.0" }));
+app.get("/api/health", (_req, res) => res.json({ ok: true, app: "AI Video Studio", version: "0.5.0" }));
 app.get("/api/config", (_req, res) => res.json({
   mode: "free-only",
   paidProvidersEnabled: false,
@@ -21,7 +21,7 @@ app.get("/api/config", (_req, res) => res.json({
   appName: "AI Video Studio",
   generationPipeline: "preparation-only",
   supportedStyles: ["auto", "realistic", "3d-animation", "anime", "2d-cartoon", "stick-figure", "storybook"],
-  actualAiMediaGeneration: false,
+  actualAiMediaGeneration: Boolean(process.env.AGNES_API_KEY),\n  videoProvider: "Agnes AI Video 2.5 Flash",\n  videoProviderConfigured: Boolean(process.env.AGNES_API_KEY),
   planningMode: "deterministic-segmentation",
   projectStorage: "in-memory",
   audioGenerationReady: false,
@@ -105,6 +105,145 @@ app.post("/api/projects/:id/plan-free", (req, res) => {
   }));
   project.status = "planned";
   res.json({ id: project.id, title: "Ücretsiz sahne taslağı", scenes: project.scenes, exportFormat: "webm", actualAiMediaGeneration: false });
+});
+
+
+async function agnesCall(path, options = {}) {
+  const key = process.env.AGNES_API_KEY;
+  if (!key) {
+    const error = new Error("Gerçek AI video üretimi için Render ortamına AGNES_API_KEY eklenmeli.");
+    error.status = 503;
+    throw error;
+  }
+  const response = await fetch("https://apihub.agnes-ai.com" + path, {
+    ...options,
+    headers: {
+      Authorization: "Bearer " + key,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    },
+    signal: AbortSignal.timeout(25000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || data.message || ("Agnes API HTTP " + response.status));
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
+  return data;
+}
+
+async function submitAgnesScene(project, sceneIndex) {
+  const scene = project.scenes[sceneIndex];
+  const seconds = String(Math.min(12, Math.max(4, Math.round(Number(scene.duration_seconds) || 5))));
+  const aspect = project.aspectRatio === "9:16" ? "9:16" : "16:9";
+  const prompt = [
+    scene.visual_prompt,
+    "Visual style: " + (scene.visual_style_description || "cinematic"),
+    "Maintain the same character identity, face, clothing, colors and proportions as described throughout this clip.",
+    "Create a real moving video shot, not a still image, title card, slideshow or text overlay."
+  ].join(" ");
+  const result = await agnesCall("/v1/videos", {
+    method: "POST",
+    body: JSON.stringify({
+      model: "agnes-video-2.5-flash",
+      prompt,
+      mode: "text",
+      seconds,
+      size: "720P",
+      aspect_ratio: aspect
+    })
+  });
+  const videoId = result.video_id || result.task_id || result.id;
+  if (!videoId) throw new Error("Video sağlayıcısı görev kimliği döndürmedi.");
+  project.aiGeneration = {
+    ...(project.aiGeneration || {}),
+    status: "generating",
+    currentScene: sceneIndex,
+    currentVideoId: videoId,
+    model: "agnes-video-2.5-flash",
+    clips: project.aiGeneration?.clips || [],
+    updatedAt: new Date().toISOString(),
+    error: null
+  };
+}
+
+app.post("/api/projects/:id/generate-ai", async (req, res) => {
+  const project = projects.get(req.params.id);
+  if (!project) return res.status(404).json({ error: "Proje bulunamadı." });
+  if (!process.env.AGNES_API_KEY) {
+    return res.status(503).json({
+      error: "Gerçek AI video motoru bağlanmaya hazır; ancak AGNES_API_KEY henüz Render ortamına eklenmedi.",
+      setupRequired: true
+    });
+  }
+  if (!project.scenes.length) return res.status(400).json({ error: "Önce sahne taslağını oluştur." });
+  const state = project.aiGeneration;
+  if (state && !["failed", "queue_full"].includes(state.status)) {
+    return res.status(409).json({ error: "Bu proje için AI video üretimi zaten başlatılmış.", generation: state });
+  }
+  try {
+    const nextIndex = state?.status === "queue_full" ? state.currentScene : 0;
+    project.aiGeneration = { status: "starting", currentScene: nextIndex, clips: state?.clips || [], startedAt: state?.startedAt || new Date().toISOString() };
+    await submitAgnesScene(project, nextIndex);
+    res.status(202).json({ generation: project.aiGeneration });
+  } catch (error) {
+    const queueFull = error.status === 503 && /queue_full|busy/i.test(JSON.stringify(error.data || {}) + error.message);
+    project.aiGeneration = {
+      status: queueFull ? "queue_full" : "failed",
+      currentScene: state?.currentScene || 0,
+      clips: state?.clips || [],
+      error: queueFull ? "Ücretsiz video kuyruğu şu anda yoğun. Biraz sonra yeniden deneyebilirsin." : error.message,
+      updatedAt: new Date().toISOString()
+    };
+    res.status(error.status || 502).json({ error: project.aiGeneration.error, generation: project.aiGeneration });
+  }
+});
+
+app.get("/api/projects/:id/generation", async (req, res) => {
+  const project = projects.get(req.params.id);
+  if (!project) return res.status(404).json({ error: "Proje bulunamadı." });
+  const state = project.aiGeneration;
+  if (!state) return res.status(404).json({ error: "Bu proje için AI üretimi başlatılmadı." });
+  if (state.status !== "generating") return res.json({ generation: state, totalScenes: project.scenes.length });
+
+  try {
+    const query = new URLSearchParams({ video_id: state.currentVideoId, model_name: state.model || "agnes-video-2.5-flash" });
+    const status = await agnesCall("/agnesapi?" + query.toString(), { method: "GET", headers: { "Content-Type": undefined } });
+    const upstreamStatus = String(status.status || "").toLowerCase();
+    if (upstreamStatus === "completed" || upstreamStatus === "success" || upstreamStatus === "succeeded") {
+      const videoUrl = status.video_url || status.url || status.output?.url;
+      if (!videoUrl) throw new Error("Video tamamlandı ancak indirme adresi alınamadı.");
+      state.clips = [...(state.clips || []), {
+        sceneNumber: state.currentScene + 1,
+        videoUrl,
+        durationSeconds: project.scenes[state.currentScene].duration_seconds,
+        completedAt: new Date().toISOString()
+      }];
+      const nextIndex = state.currentScene + 1;
+      if (nextIndex >= project.scenes.length) {
+        state.status = "completed";
+        state.currentVideoId = null;
+        state.completedAt = new Date().toISOString();
+      } else {
+        await submitAgnesScene(project, nextIndex);
+      }
+    } else if (upstreamStatus === "failed" || upstreamStatus === "error") {
+      state.status = "failed";
+      state.error = status.error || status.message || "AI video üretimi başarısız oldu.";
+    } else {
+      state.progress = status.progress ?? state.progress ?? null;
+      state.upstreamStatus = upstreamStatus || "processing";
+    }
+    state.updatedAt = new Date().toISOString();
+    res.json({ generation: state, totalScenes: project.scenes.length });
+  } catch (error) {
+    state.status = error.status === 503 ? "queue_full" : "failed";
+    state.error = error.message;
+    state.updatedAt = new Date().toISOString();
+    res.status(error.status || 502).json({ generation: state, error: state.error, totalScenes: project.scenes.length });
+  }
 });
 
 app.get("/api/projects/:id", (req, res) => {
