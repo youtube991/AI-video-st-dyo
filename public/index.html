@@ -107,24 +107,44 @@ async function refreshAiGeneration() {
     $("#generateAI").disabled = false;
   }
 }
-$("#generateAI").addEventListener("click", async () => {
+let aiQueueRetryCount = 0;
+let aiQueueRetryTimer = null;
+const aiQueueRetryDelays = [30, 60, 120, 240, 300, 300, 300, 300];
+async function submitAiGeneration() {
   if (!projectId || !scenes.length) return;
   const button = $("#generateAI");
   button.disabled = true;
   button.textContent = "Gerçek AI üretimi başlatılıyor…";
-  $("#aiStatus").textContent = "Ücretsiz AI video sağlayıcısına bağlanılıyor…";
+  $("#aiStatus").textContent = "Agnes ücretsiz video kuyruğuna bağlanılıyor…";
   if (aiPollTimer) clearTimeout(aiPollTimer);
   try {
     await api("/api/projects/" + projectId + "/generate-ai", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: "{}"
     });
-    $("#aiStatus").textContent = "İlk sahne kuyruğa gönderildi. Bu işlem birkaç dakika sürebilir.";
+    aiQueueRetryCount = 0;
+    $("#aiStatus").textContent = "İlk sahne üretim kuyruğuna kabul edildi. Sonuç bekleniyor…";
     await refreshAiGeneration();
   } catch (e) {
-    $("#aiStatus").textContent = e.message;
+    const isQueueFull = /ücretsiz video kuyruğu|video_queue_full|queue is full/i.test(e.message);
+    if (isQueueFull && aiQueueRetryCount < aiQueueRetryDelays.length) {
+      const delay = aiQueueRetryDelays[aiQueueRetryCount++];
+      button.disabled = true;
+      button.textContent = "Kuyruk için otomatik yeniden denenecek";
+      $("#aiStatus").textContent = "Agnes ücretsiz kuyruğu dolu. " + delay + " saniye sonra otomatik deneme " + aiQueueRetryCount + "/" + aiQueueRetryDelays.length + ". Projen ve sahnelerin korunuyor.";
+      aiQueueRetryTimer = setTimeout(submitAiGeneration, delay * 1000);
+      return;
+    }
+    $("#aiStatus").textContent = isQueueFull
+      ? "Agnes ücretsiz video kuyruğu yaklaşık 30 dakika boyunca kabul etmedi. Projen korunuyor; daha sonra yeniden deneyebilirsin."
+      : e.message;
     button.disabled = false;
-    button.textContent = e.message.includes("AGNES_API_KEY") ? "API anahtarı gerekli" : "Tekrar dene";
+    button.textContent = isQueueFull ? "Kuyruk için yeniden dene" : (e.message.includes("AGNES_API_KEY") ? "API anahtarı gerekli" : "Tekrar dene");
   }
+}
+$("#generateAI").addEventListener("click", () => {
+  if (aiQueueRetryTimer) clearTimeout(aiQueueRetryTimer);
+  aiQueueRetryCount = 0;
+  submitAiGeneration();
 });
 function wrapText(ctx,text,x,y,maxWidth,lineHeight,maxLines=5){
  const words=String(text).split(/\s+/);let line="",lines=[];
