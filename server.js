@@ -2,6 +2,12 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import os from "node:os";
+import { spawn } from "node:child_process";
+import { pipeline } from "node:stream/promises";
+import { Readable } from "node:stream";
+import ffmpegPath from "ffmpeg-static";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -11,14 +17,16 @@ app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 const projects = new Map();
+const exports = new Map();
 
-app.get("/api/health", (_req, res) => res.json({ ok: true, app: "AI Video Studio", version: "0.5.0" }));
+app.get("/api/health", (_req, res) => res.json({ ok: true, app: "AI Video Studio", version: "0.6.0" }));
 app.get("/api/config", (_req, res) => res.json({
   mode: "free-only",
   paidProvidersEnabled: false,
   freeStoryboardReady: true,
-  browserVideoExportReady: true,
-  exportFormat: "webm",
+  browserVideoExportReady: false,
+  serverVideoExportReady: Boolean(ffmpegPath),
+  exportFormat: "mp4",
   appName: "AI Video Studio",
   generationPipeline: process.env.AGNES_API_KEY ? "agnes-real-video" : "provider-key-required",
   supportedStyles: ["auto", "realistic", "3d-animation", "anime", "2d-cartoon", "stick-figure", "storybook"],
@@ -27,7 +35,7 @@ app.get("/api/config", (_req, res) => res.json({
   videoProviderConfigured: Boolean(process.env.AGNES_API_KEY),
   planningMode: "deterministic-segmentation",
   projectStorage: "in-memory",
-  audioGenerationReady: false,
+  audioGenerationReady: true,
   speechGenerationReady: true,
   speechProvider: "Microsoft Edge Read Aloud (Edge TTS)",
   musicGenerationReady: false,
@@ -322,6 +330,140 @@ app.get("/api/projects/:id/tts/:index", (req, res) => {
   res.setHeader("Content-Disposition", 'inline; filename="scene-' + (index + 1) + '-narration.mp3"');
   res.setHeader("Cache-Control", "private, max-age=300");
   res.send(track.audio);
+});
+
+
+function runFfmpeg(args) {
+  return new Promise((resolve, reject) => {
+    if (!ffmpegPath) return reject(new Error("FFmpeg motoru sunucuda bulunamadı."));
+    const child = spawn(ffmpegPath, args, { stdio: ["ignore", "ignore", "pipe"] });
+    let stderr = "";
+    child.stderr.on("data", chunk => { stderr = (stderr + chunk.toString()).slice(-12000); });
+    child.on("error", reject);
+    child.on("close", code => code === 0 ? resolve() : reject(new Error("FFmpeg işlemi başarısız: " + stderr.slice(-2500))));
+  });
+}
+function srtStamp(seconds) {
+  const ms = Math.max(0, Math.round(seconds * 1000));
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000);
+  const sec = Math.floor(ms % 60000 / 1000), milli = ms % 1000;
+  return [h,m,sec].map(v => String(v).padStart(2,"0")).join(":") + "," + String(milli).padStart(3,"0");
+}
+async function downloadProviderClip(url, destination) {
+  const parsed = new URL(url);
+  if (parsed.protocol !== "https:") throw new Error("Güvenli olmayan video adresi reddedildi.");
+  const response = await fetch(parsed, { signal: AbortSignal.timeout(120000) });
+  if (!response.ok || !response.body) throw new Error("Agnes video klibi indirilemedi (HTTP " + response.status + ").");
+  const length = Number(response.headers.get("content-length") || 0);
+  if (length > 350 * 1024 * 1024) throw new Error("Bir sahne dosyası güvenli indirme sınırını aşıyor.");
+  await pipeline(Readable.fromWeb(response.body), (await import("node:fs")).createWriteStream(destination));
+}
+async function assembleProjectMp4(project, job) {
+  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "ai-video-studio-"));
+  job.status = "processing";
+  job.progress = 2;
+  job.updatedAt = new Date().toISOString();
+  try {
+    const clips = project.aiGeneration?.clips || [];
+    if (!clips.length || clips.length !== project.scenes.length) throw new Error("Tüm Agnes sahneleri tamamlanmadan montaj başlatılamaz.");
+    const videoFiles = [];
+    for (let i = 0; i < clips.length; i++) {
+      const file = path.join(workDir, "scene-" + String(i + 1).padStart(3, "0") + ".mp4");
+      await downloadProviderClip(clips[i].videoUrl, file);
+      videoFiles.push(file);
+      job.progress = 5 + Math.round((i + 1) / clips.length * 25);
+      job.message = "Agnes sahneleri otomatik alınıyor: " + (i + 1) + "/" + clips.length;
+      job.updatedAt = new Date().toISOString();
+    }
+    const concatFile = path.join(workDir, "concat.txt");
+    await fs.writeFile(concatFile, videoFiles.map(file => "file '" + file.replace(/'/g, "'\\''") + "'").join("\n"), "utf8");
+    const joinedVideo = path.join(workDir, "joined.mp4");
+    await runFfmpeg(["-y","-f","concat","-safe","0","-i",concatFile,"-map","0:v:0","-c:v","libx264","-preset","ultrafast","-crf","22","-pix_fmt","yuv420p","-an","-movflags","+faststart",joinedVideo]);
+    job.progress = 42;
+    job.message = "Sahneler birleştirildi; konuşma sesleri hazırlanıyor.";
+    const audioFiles = [];
+    const voice = project.language === "en" ? "en-US-JennyNeural" : "tr-TR-AhmetNeural";
+    let offsetMs = 0;
+    const subtitleLines = [];
+    for (let i = 0; i < project.scenes.length; i++) {
+      const scene = project.scenes[i];
+      const text = String(scene.narration || "").trim();
+      const duration = Math.min(12, Math.max(4, Number(clips[i].durationSeconds) || Number(scene.duration_seconds) || 6));
+      if (text) {
+        let track = project.audioTracks?.[i];
+        if (!track?.audio) {
+          const audio = await synthesizeSpeech(text, voice);
+          project.audioTracks ||= [];
+          track = project.audioTracks[i] = { audio, voice, text, contentType: "audio/mpeg", createdAt: new Date().toISOString() };
+        }
+        const audioFile = path.join(workDir, "voice-" + i + ".mp3");
+        await fs.writeFile(audioFile, track.audio);
+        audioFiles.push({ file: audioFile, delay: offsetMs });
+        subtitleLines.push((subtitleLines.length + 1) + "\n" + srtStamp(offsetMs / 1000) + " --> " + srtStamp((offsetMs / 1000) + duration) + "\n" + text);
+      }
+      offsetMs += duration * 1000;
+      job.progress = 45 + Math.round((i + 1) / project.scenes.length * 25);
+      job.message = "Konuşma ve altyazılar hazırlanıyor: " + (i + 1) + "/" + project.scenes.length;
+      job.updatedAt = new Date().toISOString();
+    }
+    const srtFile = path.join(workDir, "subtitles.srt");
+    await fs.writeFile(srtFile, subtitleLines.join("\n\n"), "utf8");
+    const outputFile = path.join(workDir, "final-video.mp4");
+    const args = ["-y","-i",joinedVideo];
+    for (const item of audioFiles) args.push("-i", item.file);
+    if (audioFiles.length) {
+      const filters = audioFiles.map((item,i) => "[" + (i + 1) + ":a]adelay=" + item.delay + "|" + item.delay + ",aresample=48000[a" + i + "]").join(";");
+      const labels = audioFiles.map((_,i) => "[a" + i + "]").join("");
+      args.push("-filter_complex", filters + ";" + labels + "amix=inputs=" + audioFiles.length + ":duration=longest:dropout_transition=2, loudnorm[aout]", "-map","0:v:0","-map","[aout]");
+    } else {
+      args.push("-map","0:v:0","-map","0:a?");
+    }
+    args.push("-vf","subtitles=" + srtFile.replace(/\\/g,"\\\\").replace(/:/g,"\\:"),"-c:v","libx264","-preset","ultrafast","-crf","22","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",outputFile);
+    await runFfmpeg(args);
+    const stat = await fs.stat(outputFile);
+    job.filePath = outputFile;
+    job.workDir = workDir;
+    job.fileSize = stat.size;
+    job.status = "completed";
+    job.progress = 100;
+    job.message = "MP4 hazır. Sahneler, seslendirme ve altyazılar birleştirildi.";
+    job.completedAt = new Date().toISOString();
+    job.updatedAt = new Date().toISOString();
+  } catch (error) {
+    job.status = "failed";
+    job.error = error.message;
+    job.message = "Video montajı tamamlanamadı.";
+    job.updatedAt = new Date().toISOString();
+    await fs.rm(workDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+app.post("/api/projects/:id/assemble", (req, res) => {
+  const project = projects.get(req.params.id);
+  if (!project) return res.status(404).json({ error: "Proje bulunamadı." });
+  if (!ffmpegPath) return res.status(503).json({ error: "Sunucuda FFmpeg bulunamadı." });
+  if (project.aiGeneration?.status !== "completed") return res.status(409).json({ error: "Önce tüm gerçek AI sahnelerinin üretimi tamamlanmalı." });
+  const existing = exports.get(project.id);
+  if (existing && ["queued","processing","completed"].includes(existing.status)) return res.status(202).json({ export: existing });
+  const job = { id: crypto.randomUUID(), status: "queued", progress: 0, message: "Otomatik video montajı sıraya alındı.", createdAt: new Date().toISOString() };
+  exports.set(project.id, job);
+  setImmediate(() => assembleProjectMp4(project, job));
+  res.status(202).json({ export: job });
+});
+app.get("/api/projects/:id/assemble", (req, res) => {
+  const project = projects.get(req.params.id);
+  const job = exports.get(req.params.id);
+  if (!project || !job) return res.status(404).json({ error: "Montaj görevi bulunamadı." });
+  const { filePath, workDir, ...publicJob } = job;
+  res.json({ export: publicJob, downloadUrl: job.status === "completed" ? "/api/projects/" + project.id + "/download" : null });
+});
+app.get("/api/projects/:id/download", async (req, res) => {
+  const job = exports.get(req.params.id);
+  if (!job?.filePath || job.status !== "completed") return res.status(404).json({ error: "MP4 henüz hazır değil." });
+  res.setHeader("Content-Type", "video/mp4");
+  res.setHeader("Content-Length", job.fileSize);
+  res.setHeader("Content-Disposition", 'attachment; filename="ai-video-studio.mp4"');
+  res.setHeader("Cache-Control", "no-store");
+  res.sendFile(job.filePath);
 });
 
 app.get("/api/projects/:id", (req, res) => {
