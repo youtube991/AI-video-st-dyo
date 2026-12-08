@@ -27,6 +27,11 @@ main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:cente
 </div>
 <div class="actions"><button class="primary" id="create">✦ Video projesi oluştur</button><span class="status" id="status">Yeni projen için hazır.</span></div>
 <div class="result" id="result"></div>
+<div class="workflow" id="workflow" style="display:none;margin-top:16px">
+  <div class="actions"><button class="primary" id="plan">① Senaryo ve sahneleri oluştur</button><button class="primary" id="generate" disabled>② Videoları üret</button><button class="primary" id="voice" disabled>③ Seslendirmeyi oluştur</button></div>
+  <div class="hint" id="providerStatus">AI bağlantısı kontrol ediliyor…</div>
+  <div id="sceneList" style="margin-top:14px"></div>
+</div>
 <div class="notice">Not: Bu ilk sürüm proje taslağını ve mobil arayüzü hazırlar. Gerçek video, ses ve kurgu üretimi için güvenli sunucu tarafı sağlayıcı bağlantıları sıradaki geliştirme aşamasında eklenecek. Ücretli üretim, açık onay olmadan başlatılmaz.</div>
 </section>
 <section class="features">
@@ -37,11 +42,42 @@ main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:cente
 </main>
 <script>
 const $=s=>document.querySelector(s);
+let projectId=null, pollTimer=null;
+async function api(url,options={}){const r=await fetch(url,options);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"İşlem başarısız.");return d}
+async function refreshConfig(){
+ try{const c=await api("/api/config");$("#providerStatus").textContent=c.textProviderConfigured?"Pollinations bağlantısı hazır. Gerçek video ve ses üretimi için model erişimleri hesabında açık olmalı.":"AI bağlantısı bekliyor: Render ortam değişkenlerine POLLINATIONS_API_KEY eklenmeli. Anahtar telefondaki tarayıcıya değil sunucuya eklenir."; }
+ catch(e){$("#providerStatus").textContent=e.message}
+}
 $("#create").addEventListener("click",async()=>{
- const prompt=$("#prompt").value.trim(); if(prompt.length<8){$("#status").textContent="Önce video fikrini biraz daha anlat.";return}
- const btn=$("#create");btn.disabled=true;$("#status").textContent="Proje hazırlanıyor…";$("#result").style.display="none";
- try{const r=await fetch("/api/projects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,duration:$("#duration").value,aspectRatio:$("#ratio").value,language:$("#language").value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Bir hata oluştu.");$("#result").style.display="block";$("#result").innerHTML="<b>Proje taslağın oluşturuldu.</b><br>Proje kodu: "+data.id+"<br>Süre: "+data.duration+" saniye · Format: "+data.aspectRatio+"<br><span>"+data.message+"</span>";$("#status").textContent="Taslak kaydedildi."}
- catch(e){$("#status").textContent=e.message}finally{btn.disabled=false}
+ const prompt=$("#prompt").value.trim();if(prompt.length<8){$("#status").textContent="Önce video fikrini biraz daha anlat.";return}
+ const btn=$("#create");btn.disabled=true;$("#status").textContent="Proje hazırlanıyor…";$("#result").style.display="none";$("#workflow").style.display="none";
+ try{
+  const data=await api("/api/projects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,duration:$("#duration").value,aspectRatio:$("#ratio").value,language:$("#language").value})});
+  projectId=data.id;$("#result").style.display="block";$("#result").innerHTML="<b>Proje taslağın oluşturuldu.</b><br>Proje kodu: "+data.id+"<br>Süre: "+data.duration+" saniye · Format: "+data.aspectRatio;
+  $("#workflow").style.display="block";$("#status").textContent="Taslak hazır. Şimdi senaryo ve sahne planını oluşturabilirsin.";refreshConfig();
+ }catch(e){$("#status").textContent=e.message}finally{btn.disabled=false}
+});
+$("#plan").addEventListener("click",async()=>{
+ if(!projectId)return;const b=$("#plan");b.disabled=true;$("#status").textContent="Yapay zekâ senaryoyu ve sahneleri yazıyor…";
+ try{const p=await api("/api/projects/"+projectId+"/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+ $("#sceneList").innerHTML="<h3 style='margin-bottom:8px'>"+(p.title||"Sahne planı")+"</h3>"+p.scenes.map(s=>"<div class='feature' style='margin:8px 0'><b>Sahne "+s.scene_number+" · "+s.duration_seconds+" sn</b><p>"+String(s.visual_prompt||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+"</p><p>"+String(s.narration||"")+"</p></div>").join("");
+ $("#generate").disabled=false;$("#voice").disabled=false;$("#status").textContent="Sahne planı hazır. Video üretimi ayrı sağlayıcı kredisi kullanabilir.";
+ }catch(e){$("#status").textContent=e.message}finally{b.disabled=false}
+});
+$("#generate").addEventListener("click",async()=>{
+ if(!projectId)return;
+ if(!confirm("DİKKAT: Her sahne için ayrı AI video isteği gönderilecek. Sağlayıcının ücretlendirmesine göre hesabından kredi/ücret düşebilir. Üretimi şimdi başlatmak istiyor musun?"))return;
+ const b=$("#generate");b.disabled=true;$("#status").textContent="Video sahneleri sırayla gönderiliyor…";
+ try{await api("/api/projects/"+projectId+"/generate-scenes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmPaidGeneration:true})});
+ if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(async()=>{try{const p=await api("/api/projects/"+projectId);$("#sceneList").innerHTML="<h3>Sahne üretim durumu</h3>"+p.scenes.map(s=>"<div class='feature' style='margin:8px 0'><b>Sahne "+s.scene_number+": "+s.status+"</b><p>"+(s.error||"")+"</p>"+(s.videoUrl?"<a target='_blank' rel='noopener' href='"+s.videoUrl+"'>Üretilen MP4 sahnesini aç</a>":"")+"</div>").join("");if(["scenes_ready","partial_or_failed"].includes(p.status)){clearInterval(pollTimer);$("#status").textContent=p.status==="scenes_ready"?"Sahneler hazır. Henüz tek MP4 dosyası olarak birleştirilmedi.":"Bazı sahneler başarısız oldu; durumları yukarıda.";$("#generate").disabled=false}}catch(e){$("#status").textContent=e.message}},7000);
+ }catch(e){$("#status").textContent=e.message;b.disabled=false}
+});
+$("#voice").addEventListener("click",async()=>{
+ if(!projectId)return;
+ if(!confirm("Seslendirme üretimi sağlayıcı ücretine tabi olabilir. Devam edilsin mi?"))return;
+ const b=$("#voice");b.disabled=true;$("#status").textContent="Seslendirme hazırlanıyor…";
+ try{const r=await fetch("/api/projects/"+projectId+"/voice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmPaidGeneration:true})});if(!r.ok){const d=await r.json();throw new Error(d.error||"Ses üretilemedi.")}const blob=await r.blob();const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-studio-seslendirme.mp3";a.click();URL.revokeObjectURL(url);$("#status").textContent="Seslendirme MP3 olarak indirildi."}catch(e){$("#status").textContent=e.message}finally{b.disabled=false}
 });
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
+refreshConfig();
 </script></body></html>
