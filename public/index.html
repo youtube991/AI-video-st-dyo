@@ -29,6 +29,15 @@ main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:cente
 <div class="result" id="result"></div>
 <div id="workflow" style="display:none;margin-top:16px">
 <div class="actions"><button class="primary" id="plan">① Sahne planını oluştur</button><button class="secondary" id="export" disabled>② Hareketli videoyu dışa aktar</button></div>
+<div class="control" style="margin-top:14px">
+<label class="field-label" for="musicFile">🎵 Arka plan müziği (isteğe bağlı)</label>
+<input id="musicFile" type="file" accept="audio/*" style="max-width:100%;color:var(--muted)">
+<div class="hint">Kendi cihazındaki ses dosyasını seç. Dosya sunucuya yüklenmez; videoya tarayıcında eklenir.</div>
+</div>
+<div class="actions" style="margin-top:12px">
+<label style="display:flex;gap:8px;align-items:center;color:var(--muted)"><input id="captionsOn" type="checkbox" checked> Videoda altyazıları göster</label>
+<button class="secondary" id="srt" disabled>Altyazıyı indir (.srt)</button>
+</div>
 <div class="hint">Dışa aktarma cihazının tarayıcısında yapılır. Bu sürüm metin ve hareket efektlerinden oluşan WebM video taslağı üretir; henüz AI ile gerçek görüntü veya ses üretmez.</div>
 <div id="sceneList" style="margin-top:14px"></div>
 <canvas id="preview"></canvas>
@@ -58,7 +67,7 @@ $("#plan").addEventListener("click",async()=>{
  if(!projectId)return;const b=$("#plan");b.disabled=true;$("#status").textContent="Ücretsiz sahne planı hazırlanıyor…";
  try{const p=await api("/api/projects/"+projectId+"/plan-free",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});scenes=p.scenes;
  $("#sceneList").innerHTML="<h3>Video sahneleri</h3>"+scenes.map(s=>"<div class='scene'><b>Sahne "+s.scene_number+" · "+s.duration_seconds+" sn — "+safe(s.title)+"</b><p>"+safe(s.visual_prompt)+"</p></div>").join("");
- $("#export").disabled=false;$("#status").textContent=scenes.length+" sahne hazır. Hareketli videoyu dışa aktarabilirsin.";
+ $("#export").disabled=false;$("#srt").disabled=false;$("#status").textContent=scenes.length+" sahne hazır. Hareketli videoyu dışa aktarabilirsin.";
  }catch(e){$("#status").textContent=e.message}finally{b.disabled=false}
 });
 function wrapText(ctx,text,x,y,maxWidth,lineHeight,maxLines=5){
@@ -67,12 +76,37 @@ function wrapText(ctx,text,x,y,maxWidth,lineHeight,maxLines=5){
  if(line)lines.push(line);lines.slice(0,maxLines).forEach((l,i)=>ctx.fillText(l,x,y+i*lineHeight));
 }
 function canvasStream(canvas,fps){return canvas.captureStream(fps)}
+
+function srtTime(seconds){
+ const ms=Math.round(seconds*1000),hh=Math.floor(ms/3600000),mm=Math.floor(ms%3600000/60000),ss=Math.floor(ms%60000/1000),mmm=ms%1000;
+ return [hh,mm,ss].map(v=>String(v).padStart(2,"0")).join(":")+","+String(mmm).padStart(3,"0");
+}
+$("#srt").addEventListener("click",()=>{
+ let cursor=0,items=[];
+ scenes.forEach((scene,i)=>{const start=cursor;cursor+=Number(scene.duration_seconds)||0;const text=String(scene.narration||scene.visual_prompt||"").trim();if(text)items.push((items.length+1)+"\\n"+srtTime(start)+" --> "+srtTime(cursor)+"\\n"+text)});
+ const blob=new Blob([items.join("\\n\\n")],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-altyazi.srt";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+});
 $("#export").addEventListener("click",async()=>{
  if(!scenes.length)return;const btn=$("#export");btn.disabled=true;$("#plan").disabled=true;
  const vertical=$("#ratio").value==="9:16",canvas=$("#preview"),ctx=canvas.getContext("2d");
  canvas.width=vertical?720:1280;canvas.height=vertical?1280:720;canvas.style.display="block";
  if(!window.MediaRecorder||!canvas.captureStream){$("#status").textContent="Bu tarayıcı video kaydını desteklemiyor. Bilgisayarda Chrome veya Edge kullan.";btn.disabled=false;$("#plan").disabled=false;return}
- const stream=canvasStream(canvas,24);let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm;codecs=vp8";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";
+ let stream=canvasStream(canvas,24),audioContext=null,audioSource=null,audioElementUrl=null;
+ const musicFile=$("#musicFile").files[0];
+ if(musicFile && (window.AudioContext||window.webkitAudioContext)){
+  try{
+   audioContext=new (window.AudioContext||window.webkitAudioContext)();
+   await audioContext.resume();
+   const bytes=await musicFile.arrayBuffer();
+   const audioBuffer=await audioContext.decodeAudioData(bytes);
+   audioSource=audioContext.createBufferSource();audioSource.buffer=audioBuffer;audioSource.loop=true;
+   const gain=audioContext.createGain();gain.gain.value=0.22;
+   const destination=audioContext.createMediaStreamDestination();
+   audioSource.connect(gain);gain.connect(destination);audioSource.start();
+   destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
+  }catch(audioError){console.warn("Audio could not be added",audioError);$("#status").textContent="Müzik okunamadı; videosuz ses kaydıyla devam ediliyor."}
+ }
+ let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm;codecs=vp8";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";
  let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3500000})}catch(e){$("#status").textContent="Tarayıcı video kaydını başlatamadı.";btn.disabled=false;$("#plan").disabled=false;return}
  const chunks=[];recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
  const finished=new Promise(resolve=>{recorder.onstop=()=>resolve(new Blob(chunks,{type:"video/webm"}))});
@@ -84,12 +118,24 @@ $("#export").addEventListener("click",async()=>{
   const pad=w*.1;ctx.textAlign="left";ctx.fillStyle="#8ee8d5";ctx.font="600 "+Math.round(w*.027)+"px system-ui";ctx.fillText("AI VIDEO STUDIO  /  SAHNE "+scene.scene_number,pad,h*.17);
   ctx.fillStyle="#ffffff";ctx.font="700 "+Math.round(w*.065)+"px system-ui";wrapText(ctx,scene.title,pad,h*.32,w-pad*2,Math.round(w*.085),2);
   ctx.fillStyle="#d6d9e8";ctx.font="400 "+Math.round(w*.035)+"px system-ui";wrapText(ctx,scene.visual_prompt,pad,h*.48,w-pad*2,Math.round(w*.055),6);
-  ctx.fillStyle="#ffffff22";ctx.fillRect(pad,h*.84,w-pad*2,8);ctx.fillStyle="#8ee8d5";ctx.fillRect(pad,h*.84,(w-pad*2)*progress,8);
+  if($("#captionsOn").checked && scene.narration){
+  const captionText=String(scene.narration);
+  ctx.font="600 "+Math.round(w*.029)+"px system-ui";
+  const words=captionText.split(/\\s+/);let lines=[],line="";
+  for(const word of words){const test=line?line+" "+word:word;if(ctx.measureText(test).width>w-pad*2-36&&line){lines.push(line);line=word}else line=test}
+  if(line)lines.push(line);const shown=lines.slice(0,2);
+  const boxY=h*.70, boxH=Math.round(w*.12);
+  ctx.fillStyle="#080b14cc";ctx.fillRect(pad,boxY,w-pad*2,boxH);
+  ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.font="600 "+Math.round(w*.029)+"px system-ui";
+  shown.forEach((l,i)=>ctx.fillText(l,w/2,boxY+boxH*.42+i*Math.round(w*.038),w-pad*2-24));
+  ctx.textAlign="left";
+ }
+ ctx.fillStyle="#ffffff22";ctx.fillRect(pad,h*.84,w-pad*2,8);ctx.fillStyle="#8ee8d5";ctx.fillRect(pad,h*.84,(w-pad*2)*progress,8);
   ctx.fillStyle="#aeb5c9";ctx.font="400 "+Math.round(w*.022)+"px system-ui";ctx.fillText("SAHNE "+scene.scene_number+" / "+scenes.length,pad,h*.89);ctx.fillText("ÜCRETSİZ TASLAK",pad,h*.93);
  };
  try{
   for(const scene of scenes){const duration=Math.max(1,Number(scene.duration_seconds)||5);const start=performance.now();while((performance.now()-start)/1000<duration){const elapsed=(performance.now()-start)/1000;draw(scene,elapsed);$("#status").textContent="Video hazırlanıyor… "+Math.min(99,Math.round(global/total*100))+"%";await new Promise(r=>setTimeout(r,1000/24))}global+=duration;draw(scene,duration)}
-  recorder.stop();const blob=await finished;stream.getTracks().forEach(t=>t.stop());const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-studio-taslak.webm";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  recorder.stop();const blob=await finished;stream.getTracks().forEach(t=>t.stop());if(audioSource){try{audioSource.stop()}catch{}}if(audioContext){try{await audioContext.close()}catch{}}const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-studio-taslak.webm";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   $("#status").textContent="Video taslağı indirildi. Dosya: WebM.";
  }catch(e){try{recorder.stop()}catch{};$("#status").textContent="Video dışa aktarma sırasında hata oluştu: "+e.message}
  finally{btn.disabled=false;$("#plan").disabled=false}
