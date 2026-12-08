@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10111b"><meta name="description" content="Fikrini yapay zekâ ile videoya dönüştür.">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>AI Video Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#0c0d14;--panel:#151724;--line:#292d40;--muted:#9ba2b8;--text:#f6f7fb;--accent:#9b8cff;--accent2:#63d8c2}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -10%,#29234b 0,transparent 40%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif;min-height:100vh}
+header{max-width:1050px;margin:auto;padding:22px 20px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;gap:12px;align-items:center;font-weight:750;font-size:18px}.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#5edac5);display:grid;place-items:center;color:#111;font-weight:900}.pill{font-size:12px;color:#c8c2ff;border:1px solid #514a7c;border-radius:99px;padding:5px 10px}
+main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:center;margin:30px auto 28px}.hero h1{font-size:clamp(30px,6vw,48px);line-height:1.1;margin:0 0 12px;letter-spacing:-1.5px}.hero p{color:var(--muted);margin:0 auto;max-width:620px}.panel{background:linear-gradient(160deg,#191c2b,#121420);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 20px 70px #0005}.field-label{display:block;font-weight:650;margin:0 0 9px}.hint{font-size:12px;color:var(--muted);margin-top:7px}textarea{width:100%;min-height:150px;resize:vertical;background:#0d0f19;border:1px solid #34384d;border-radius:14px;padding:15px;color:var(--text);font:inherit;outline:none}textarea:focus,select:focus{border-color:var(--accent)}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.control{background:#10121d;border:1px solid var(--line);border-radius:13px;padding:12px}select{width:100%;background:transparent;border:0;color:var(--text);font:inherit;outline:none}option{background:#151724}.actions{display:flex;gap:12px;align-items:center;margin-top:18px;flex-wrap:wrap}.primary{border:0;border-radius:13px;padding:13px 20px;background:linear-gradient(100deg,#a18cff,#62d9c3);color:#11131b;font-weight:800;font-size:15px;cursor:pointer;min-height:48px}.primary:disabled{opacity:.55;cursor:wait}.status{color:var(--muted);font-size:13px}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}.feature{padding:16px;border:1px solid var(--line);border-radius:16px;background:#121521}.feature b{display:block;margin:7px 0 3px}.feature p{margin:0;color:var(--muted);font-size:13px}.icon{font-size:21px}.notice{margin-top:16px;padding:12px 14px;border-radius:12px;background:#252139;color:#d5d0ff;font-size:13px}.result{display:none;margin-top:18px;padding:16px;border:1px solid #35675f;background:#10221f;border-radius:14px;overflow-wrap:anywhere}
+@media(max-width:650px){header{padding:16px}.pill{display:none}main{margin:14px auto;padding:0 13px 40px}.hero{margin:20px auto}.panel{padding:16px;border-radius:18px}.controls,.features{grid-template-columns:1fr}.actions .primary{width:100%}}
+</style></head>
+<body>
+<header><div class="brand"><div class="logo">AI</div><span>AI Video Studio</span></div><span class="pill">Yapay zekâ video atölyesi</span></header>
+<main>
+<section class="hero"><h1>Fikrini videoya dönüştür.</h1><p>Senaryonu anlat. Sahne planını, seslendirmeyi ve video üretimini tek bir çalışma alanından yönet.</p></section>
+<section class="panel">
+<label class="field-label" for="prompt">Nasıl bir video oluşturmak istiyorsun?</label>
+<textarea id="prompt" placeholder="Örnek: Ormanda kaybolan küçük bir tilkinin cesaretini anlatan, sinematik ve duygusal bir kısa film..."></textarea>
+<div class="hint">Karakterleri, olayları, anlatım tarzını ve istediğin sahneleri yazabilirsin.</div>
+<div class="controls">
+<div class="control"><label class="field-label" for="duration">Video süresi</label><select id="duration"><option value="30">30 saniye</option><option value="60">1 dakika</option><option value="120">2 dakika</option><option value="300">5 dakika</option><option value="600">10 dakika</option></select></div>
+<div class="control"><label class="field-label" for="ratio">Video formatı</label><select id="ratio"><option value="9:16">Dikey · Shorts / Reels</option><option value="16:9">Yatay · YouTube</option></select></div>
+<div class="control"><label class="field-label" for="language">Dil</label><select id="language"><option value="tr">Türkçe</option><option value="en">İngilizce</option><option value="auto">Otomatik</option></select></div>
+</div>
+<div class="actions"><button class="primary" id="create">✦ Video projesi oluştur</button><span class="status" id="status">Yeni projen için hazır.</span></div>
+<div class="result" id="result"></div>
+<div class="notice">Not: Bu ilk sürüm proje taslağını ve mobil arayüzü hazırlar. Gerçek video, ses ve kurgu üretimi için güvenli sunucu tarafı sağlayıcı bağlantıları sıradaki geliştirme aşamasında eklenecek. Ücretli üretim, açık onay olmadan başlatılmaz.</div>
+</section>
+<section class="features">
+<div class="feature"><span class="icon">🎬</span><b>Sahne sahne üretim</b><p>Senaryonu sahnelere ayırmaya uygun proje yapısı.</p></div>
+<div class="feature"><span class="icon">🎙️</span><b>Ses ve anlatım</b><p>Seslendirme ve müzik için ayrı üretim katmanı.</p></div>
+<div class="feature"><span class="icon">📱</span><b>Telefona uygun</b><p>iPhone ve Android ekranlarına uyumlu arayüz.</p></div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+$("#create").addEventListener("click",async()=>{
+ const prompt=$("#prompt").value.trim(); if(prompt.length<8){$("#status").textContent="Önce video fikrini biraz daha anlat.";return}
+ const btn=$("#create");btn.disabled=true;$("#status").textContent="Proje hazırlanıyor…";$("#result").style.display="none";
+ try{const r=await fetch("/api/projects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,duration:$("#duration").value,aspectRatio:$("#ratio").value,language:$("#language").value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Bir hata oluştu.");$("#result").style.display="block";$("#result").innerHTML="<b>Proje taslağın oluşturuldu.</b><br>Proje kodu: "+data.id+"<br>Süre: "+data.duration+" saniye · Format: "+data.aspectRatio+"<br><span>"+data.message+"</span>";$("#status").textContent="Taslak kaydedildi."}
+ catch(e){$("#status").textContent=e.message}finally{btn.disabled=false}
+});
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
+</script></body></html>
