@@ -19,14 +19,14 @@ app.get("/api/config", (_req, res) => res.json({
   browserVideoExportReady: true,
   exportFormat: "webm",
   appName: "AI Video Studio",
-  generationPipeline: "preparation-only",
+  generationPipeline: process.env.AGNES_API_KEY ? "agnes-real-video" : "provider-key-required",
   supportedStyles: ["auto", "realistic", "3d-animation", "anime", "2d-cartoon", "stick-figure", "storybook"],
   actualAiMediaGeneration: Boolean(process.env.AGNES_API_KEY),\n  videoProvider: "Agnes AI Video 2.5 Flash",\n  videoProviderConfigured: Boolean(process.env.AGNES_API_KEY),
   planningMode: "deterministic-segmentation",
   projectStorage: "in-memory",
   audioGenerationReady: false,
   imageGenerationReady: false,
-  videoGenerationReady: false
+  videoGenerationReady: Boolean(process.env.AGNES_API_KEY)
 }));
 
 app.post("/api/projects", (req, res) => {
@@ -210,7 +210,7 @@ app.get("/api/projects/:id/generation", async (req, res) => {
 
   try {
     const query = new URLSearchParams({ video_id: state.currentVideoId, model_name: state.model || "agnes-video-2.5-flash" });
-    const status = await agnesCall("/agnesapi?" + query.toString(), { method: "GET", headers: { "Content-Type": undefined } });
+    const status = await agnesCall("/agnesapi?" + query.toString(), { method: "GET" });
     const upstreamStatus = String(status.status || "").toLowerCase();
     if (upstreamStatus === "completed" || upstreamStatus === "success" || upstreamStatus === "succeeded") {
       const videoUrl = status.video_url || status.url || status.output?.url;
