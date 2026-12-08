@@ -109,7 +109,7 @@ async function refreshAiGeneration() {
 }
 let aiQueueRetryCount = 0;
 let aiQueueRetryTimer = null;
-const aiQueueRetryDelays = [30, 60, 120, 240, 300, 300, 300, 300];
+const aiQueueRetryDelays = [30, 60, 120, 240, 300, 300, 300, 300, 300, 300, 300, 300, 300, 300];
 async function submitAiGeneration() {
   if (!projectId || !scenes.length) return;
   const button = $("#generateAI");
@@ -135,7 +135,7 @@ async function submitAiGeneration() {
       return;
     }
     $("#aiStatus").textContent = isQueueFull
-      ? "Agnes ücretsiz video kuyruğu yaklaşık 30 dakika boyunca kabul etmedi. Projen korunuyor; daha sonra yeniden deneyebilirsin."
+      ? "Agnes ücretsiz video kuyruğu yaklaşık 60 dakika boyunca kabul etmedi. Projen korunuyor; daha sonra yeniden deneyebilirsin."
       : e.message;
     button.disabled = false;
     button.textContent = isQueueFull ? "Kuyruk için yeniden dene" : (e.message.includes("AGNES_API_KEY") ? "API anahtarı gerekli" : "Tekrar dene");
