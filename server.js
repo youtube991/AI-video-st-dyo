@@ -74,6 +74,7 @@ app.post("/api/projects/:id/plan", async (req, res) => {
   const project = projects.get(req.params.id);
   if (!project) return res.status(404).json({ error: "Proje bulunamadı." });
   if (!requireKey(res)) return;
+  if (req.body?.confirmPaidGeneration !== true) return res.status(400).json({ error: "Senaryo oluşturma isteği de sağlayıcı kredisi kullanabilir; önce onay gerekli." });
   try {
     const response = await pollinations("/v1/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -104,6 +105,7 @@ app.post("/api/projects/:id/generate-scenes", async (req, res) => {
   if (!project) return res.status(404).json({ error: "Proje bulunamadı." });
   if (!requireKey(res)) return;
   if (req.body?.confirmPaidGeneration !== true) return res.status(400).json({ error: "Üretimden önce olası sağlayıcı ücretlerini onaylamalısın." });
+  if (!process.env.POLLINATIONS_VIDEO_MODEL) return res.status(503).json({ error: "Henüz video modeli seçilmedi. Önce /api/models listesinden uygun modeli belirleyip Render ortam değişkeni POLLINATIONS_VIDEO_MODEL olarak ayarlamalıyız." });
   if (!project.scenes?.length) return res.status(409).json({ error: "Önce senaryo ve sahne planı oluştur." });
   if (project.generationStarted) return res.status(409).json({ error: "Bu proje için üretim zaten başlatıldı." });
 
@@ -119,7 +121,7 @@ app.post("/api/projects/:id/generate-scenes", async (req, res) => {
       try {
         const prompt = `${scene.visual_prompt}. Consistent characters and visual style. Aspect ratio ${project.aspectRatio}.`;
         const url = new URL(`/video/${encodeURIComponent(prompt)}`, API);
-        url.searchParams.set("model", process.env.POLLINATIONS_VIDEO_MODEL || "google/veo-3.1-fast");
+        url.searchParams.set("model", process.env.POLLINATIONS_VIDEO_MODEL);
         url.searchParams.set("duration", String(Math.min(8, Math.max(4, Number(scene.duration_seconds) || 5))));
         const response = await fetch(url, { headers: { ...headers(), Prefer: "respond-async" } });
         const payload = await response.json().catch(() => ({}));
