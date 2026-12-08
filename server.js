@@ -14,12 +14,10 @@ const projects = new Map();
 const jobs = new Map();
 const getKey = () => process.env.POLLINATIONS_API_KEY || "";
 const headers = () => ({ Authorization: `Bearer ${getKey()}` });
+// Safety lock: paid/credit-based provider calls are disabled by product policy.
 const requireKey = (res) => {
-  if (!getKey()) {
-    res.status(503).json({ error: "AI sağlayıcısı henüz bağlanmadı. Render ortam değişkenlerine POLLINATIONS_API_KEY eklenmeli." });
-    return false;
-  }
-  return true;
+  res.status(410).json({ error: "Ücretli veya kredi tüketen üretim servisleri bu uygulamada kapalı. Ücretsiz yerel üretim motoru hazırlanıyor." });
+  return false;
 };
 async function pollinations(pathname, options = {}) {
   const response = await fetch(`${API}${pathname}`, { ...options, headers: { ...headers(), ...(options.headers || {}) } });
@@ -34,12 +32,15 @@ app.get("/api/health", (_req, res) => res.json({ ok: true, app: "AI Video Studio
 
 app.get("/api/config", (_req, res) => {
   res.json({
-    textProviderConfigured: Boolean(getKey()),
-    videoProviderConfigured: Boolean(getKey()),
-    voiceProviderConfigured: Boolean(getKey()),
+    textProviderConfigured: false,
+    videoProviderConfigured: false,
+    voiceProviderConfigured: false,
     assemblyConfigured: false,
+    paidProvidersEnabled: false,
+    freeLocalEngineReady: false,
     appName: "AI Video Studio",
-    provider: getKey() ? "Pollinations" : null
+    provider: null,
+    mode: "free-only"
   });
 });
 
