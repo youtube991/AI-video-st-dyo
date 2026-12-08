@@ -359,6 +359,92 @@ async function downloadProviderClip(url, destination) {
   if (length > 350 * 1024 * 1024) throw new Error("Bir sahne dosyası güvenli indirme sınırını aşıyor.");
   await pipeline(Readable.fromWeb(response.body), (await import("node:fs")).createWriteStream(destination));
 }
+
+function chooseAudioMood(project) {
+  const text = (project.prompt + " " + project.scenes.map(x => x.narration || "").join(" ")).toLowerCase();
+  if (/korku|gerilim|gizem|tehlike|kovala|karanlık|suspense|horror|mystery/.test(text)) return "suspense";
+  if (/aksiyon|savaş|kahraman|epik|macera|patlama|yarış|action|adventure|epic/.test(text)) return "epic";
+  if (/komedi|eğlenc|neşe|mutlu|parti|dans|komik|comedy|happy|fun/.test(text)) return "happy";
+  if (/romantik|aşk|sevgi|duygusal|hüzün|özlem|romance|love|emotional/.test(text)) return "emotional";
+  return "cinematic";
+}
+async function generateBackgroundMusic(project, durationSeconds, destination) {
+  const mood = chooseAudioMood(project);
+  const chords = {
+    cinematic: [[261.63,329.63,392.00,130.81],[220.00,261.63,329.63,110.00],[174.61,220.00,261.63,87.31],[196.00,246.94,293.66,98.00]],
+    emotional: [[261.63,311.13,392.00,130.81],[220.00,261.63,329.63,110.00],[174.61,207.65,261.63,87.31],[196.00,233.08,293.66,98.00]],
+    epic: [[130.81,196.00,261.63,65.41],[146.83,220.00,293.66,73.42],[110.00,164.81,220.00,55.00],[123.47,185.00,246.94,61.74]],
+    happy: [[261.63,329.63,392.00,130.81],[293.66,369.99,440.00,146.83],[220.00,277.18,329.63,110.00],[246.94,311.13,369.99,123.47]],
+    suspense: [[130.81,155.56,196.00,65.41],[138.59,164.81,207.65,69.30],[123.47,146.83,185.00,61.74],[116.54,138.59,174.61,58.27]]
+  }[mood];
+  const note = (slot, octave = 0) => {
+    const vals = chords.map(c => c[slot] * (octave ? 2 : 1));
+    return "if(eq(mod(floor(t/6),4),0)," + vals[0] + ",if(eq(mod(floor(t/6),4),1)," + vals[1] + ",if(eq(mod(floor(t/6),4),2)," + vals[2] + "," + vals[3] + ")))";
+  };
+  const expression = [
+    "0.20*sin(2*PI*" + note(0) + "*t)",
+    "0.13*sin(2*PI*" + note(1) + "*t)",
+    "0.10*sin(2*PI*" + note(2) + "*t)",
+    "0.10*sin(2*PI*" + note(0,1) + "*t)",
+    "0.16*sin(2*PI*" + note(3) + "*t)",
+    "0.025*sin(2*PI*2*t)*sin(2*PI*0.12*t)"
+  ].join("+");
+  await runFfmpeg(["-y","-f","lavfi","-i","aevalsrc=exprs='" + expression + "':s=44100:d=" + durationSeconds,"-af","lowpass=f=4200,afade=t=in:st=0:d=2,afade=t=out:st=" + Math.max(0,durationSeconds-3) + ":d=3,alimiter=limit=0.75","-ac","2","-c:a","pcm_s16le",destination]);
+  return { file: destination, mood, durationSeconds };
+}
+function detectSceneEffects(scene) {
+  const t = ((scene.title || "") + " " + (scene.visual_prompt || "") + " " + (scene.narration || "")).toLowerCase();
+  const found = [];
+  const add = (type, gain = 0.2) => { if (!found.some(x => x.type === type)) found.push({ type, gain }); };
+  if (/yağmur|sağanak|ıslak|rain|storm/.test(t)) add("rain",0.22);
+  if (/rüzgâr|rüzgar|fırtına|wind/.test(t)) add("wind",0.20);
+  if (/yürü|koş|adım|ayak|kapıdan çık|footstep|run|walk/.test(t)) add("footsteps",0.24);
+  if (/kapı|door|kilit|açıl|kapan/.test(t)) add("door",0.22);
+  if (/araba|otomobil|motor|araç|trafik|car|engine/.test(t)) add("vehicle",0.20);
+  if (/deniz|dalga|nehir|su|yağmur damla|ocean|river|water/.test(t)) add("water",0.18);
+  if (/kuş|orman|ağaç|doğa|birds|forest|nature/.test(t)) add("birds",0.16);
+  if (/patla|çarpış|vur|düş|impact|crash|explosion/.test(t)) add("impact",0.25);
+  if (/kalabalık|alkış|seyirci|crowd|applause/.test(t)) add("crowd",0.16);
+  if (!found.length && /gece|şehir|sokak|iç mekân|oda|night|city|street/.test(t)) add("ambience",0.10);
+  return found.slice(0,2);
+}
+async function generateSceneEffect(type, duration, destination) {
+  const common = ["-y","-f","lavfi"];
+  let source, filters;
+  if (type === "rain") {
+    source = "anoisesrc=color=pink:amplitude=0.35:sample_rate=44100:duration=" + duration;
+    filters = "highpass=f=450,lowpass=f=6500,volume=0.28,afade=t=in:d=0.25,afade=t=out:st=" + Math.max(0,duration-0.6) + ":d=0.6";
+  } else if (type === "wind") {
+    source = "anoisesrc=color=pink:amplitude=0.5:sample_rate=44100:duration=" + duration;
+    filters = "lowpass=f=500,tremolo=f=0.18:d=0.75,volume=0.32,afade=t=in:d=0.5,afade=t=out:st=" + Math.max(0,duration-0.8) + ":d=0.8";
+  } else if (type === "footsteps") {
+    source = "anoisesrc=color=brown:amplitude=0.8:sample_rate=44100:duration=" + duration;
+    filters = "lowpass=f=850,volume='0.28*pow(max(0,sin(2*PI*1.8*t)),18)',afade=t=in:d=0.1,afade=t=out:st=" + Math.max(0,duration-0.3) + ":d=0.3";
+  } else if (type === "door") {
+    source = "sine=frequency=95:sample_rate=44100:duration=" + duration;
+    filters = "afade=t=out:st=0.15:d=" + Math.max(0.1,duration-0.15) + ",volume=0.28";
+  } else if (type === "vehicle") {
+    source = "anoisesrc=color=brown:amplitude=0.4:sample_rate=44100:duration=" + duration;
+    filters = "lowpass=f=180,tremolo=f=7:d=0.4,volume=0.2,afade=t=in:d=0.5,afade=t=out:st=" + Math.max(0,duration-0.7) + ":d=0.7";
+  } else if (type === "water" || type === "rain") {
+    source = "anoisesrc=color=pink:amplitude=0.35:sample_rate=44100:duration=" + duration;
+    filters = "lowpass=f=1400,highpass=f=180,tremolo=f=0.35:d=0.3,volume=0.22";
+  } else if (type === "birds") {
+    source = "sine=frequency=1500:sample_rate=44100:duration=" + duration;
+    filters = "vibrato=f=7:d=0.8,volume=0.08,afade=t=in:d=0.1,afade=t=out:st=" + Math.max(0,duration-0.5) + ":d=0.5";
+  } else if (type === "impact") {
+    source = "anoisesrc=color=white:amplitude=0.9:sample_rate=44100:duration=" + duration;
+    filters = "lowpass=f=900,afade=t=out:st=0.08:d=" + Math.max(0.1,duration-0.08) + ",volume=0.4";
+  } else if (type === "crowd") {
+    source = "anoisesrc=color=pink:amplitude=0.25:sample_rate=44100:duration=" + duration;
+    filters = "bandpass=f=900:width_type=o:width=2,volume=0.15,tremolo=f=3:d=0.25";
+  } else {
+    source = "anoisesrc=color=pink:amplitude=0.25:sample_rate=44100:duration=" + duration;
+    filters = "lowpass=f=700,volume=0.10,tremolo=f=0.12:d=0.5";
+  }
+  await runFfmpeg([...common,"-i",source,"-af",filters,"-ac","2","-c:a","pcm_s16le",destination]);
+}
+
 async function assembleProjectMp4(project, job) {
   const workDir = await fs.mkdtemp(path.join(os.tmpdir(), "ai-video-studio-"));
   job.status = "processing";
@@ -409,16 +495,43 @@ async function assembleProjectMp4(project, job) {
     }
     const srtFile = path.join(workDir, "subtitles.srt");
     await fs.writeFile(srtFile, subtitleLines.join("\n\n"), "utf8");
-    const outputFile = path.join(workDir, "final-video.mp4");
-    const args = ["-y","-i",joinedVideo];
-    for (const item of audioFiles) args.push("-i", item.file);
-    if (audioFiles.length) {
-      const filters = audioFiles.map((item,i) => "[" + (i + 1) + ":a]adelay=" + item.delay + "|" + item.delay + ",aresample=48000[a" + i + "]").join(";");
-      const labels = audioFiles.map((_,i) => "[a" + i + "]").join("");
-      args.push("-filter_complex", filters + ";" + labels + "amix=inputs=" + audioFiles.length + ":duration=longest:dropout_transition=2, loudnorm[aout]", "-map","0:v:0","-map","[aout]");
-    } else {
-      args.push("-map","0:v:0","-map","0:a?");
+    const totalDuration = Math.max(4, offsetMs / 1000);
+    job.progress = 74;
+    job.message = "Hikâyeye uygun özgün arka plan müziği oluşturuluyor.";
+    const musicFile = path.join(workDir, "background-music.wav");
+    const music = await generateBackgroundMusic(project, totalDuration, musicFile);
+    const effectFiles = [];
+    for (let i = 0; i < project.scenes.length; i++) {
+      const sceneDuration = Math.min(12, Math.max(4, Number(clips[i].durationSeconds) || Number(project.scenes[i].duration_seconds) || 6));
+      const effects = detectSceneEffects(project.scenes[i]);
+      for (const effect of effects) {
+        const file = path.join(workDir, "sfx-" + i + "-" + effect.type + ".wav");
+        await generateSceneEffect(effect.type, sceneDuration, file);
+        effectFiles.push({ file, delay: Math.round(project.scenes.slice(0,i).reduce((sum, item, idx) => sum + Math.min(12, Math.max(4, Number(clips[idx].durationSeconds) || Number(item.duration_seconds) || 6)), 0) * 1000), gain: effect.gain, type: effect.type });
+      }
     }
+    job.audioPlan = { musicMood: music.mood, generatedEffects: effectFiles.map(x => x.type), musicDuration: totalDuration };
+    job.progress = 84;
+    job.message = "Müzik, sahne efektleri ve konuşmalar senkronize ediliyor.";
+    const outputFile = path.join(workDir, "final-video.mp4");
+    const args = ["-y","-i",joinedVideo,"-i",music.file];
+    for (const item of audioFiles) args.push("-i", item.file);
+    for (const item of effectFiles) args.push("-i", item.file);
+    const inputCount = 1 + audioFiles.length + effectFiles.length;
+    const filters = ["[1:a]volume=0.13,aresample=48000[music]"];
+    const mixLabels = ["[music]"];
+    audioFiles.forEach((item,i) => {
+      const inputIndex = i + 2;
+      filters.push("[" + inputIndex + ":a]adelay=" + item.delay + "|" + item.delay + ",volume=1.0,aresample=48000[voice" + i + "]");
+      mixLabels.push("[voice" + i + "]");
+    });
+    effectFiles.forEach((item,i) => {
+      const inputIndex = audioFiles.length + i + 2;
+      filters.push("[" + inputIndex + ":a]adelay=" + item.delay + "|" + item.delay + ",volume=" + item.gain + ",aresample=48000[sfx" + i + "]");
+      mixLabels.push("[sfx" + i + "]");
+    });
+    filters.push(mixLabels.join("") + "amix=inputs=" + mixLabels.length + ":duration=first:dropout_transition=2,loudnorm[aout]");
+    args.push("-filter_complex",filters.join(";"),"-map","0:v:0","-map","[aout]");
     if (job.captions !== false && subtitleLines.length) args.push("-vf","subtitles=" + srtFile.replace(/\\/g,"\\\\").replace(/:/g,"\\:"));
     args.push("-c:v","libx264","-preset","ultrafast","-crf","22","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",outputFile);
     try {
@@ -438,7 +551,7 @@ async function assembleProjectMp4(project, job) {
     job.fileSize = stat.size;
     job.status = "completed";
     job.progress = 100;
-    job.message = "MP4 hazır. Sahneler, seslendirme ve altyazılar birleştirildi.";
+    job.message = "MP4 hazır. Görüntü, seslendirme, özgün müzik, sahne efektleri ve altyazılar birleştirildi.";
     job.completedAt = new Date().toISOString();
     job.updatedAt = new Date().toISOString();
   } catch (error) {
