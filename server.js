@@ -18,11 +18,14 @@ app.get("/api/config", (_req, res) => res.json({
   freeStoryboardReady: true,
   browserVideoExportReady: true,
   exportFormat: "webm",
-  appName: "AI Video Studio"
+  appName: "AI Video Studio",
+  generationPipeline: "preparation-only",
+  supportedStyles: ["auto", "realistic", "3d-animation", "anime", "2d-cartoon", "stick-figure", "storybook"],
+  actualAiMediaGeneration: false
 }));
 
 app.post("/api/projects", (req, res) => {
-  const { prompt, duration = 30, aspectRatio = "9:16", language = "tr" } = req.body || {};
+  const { prompt, duration = 30, aspectRatio = "9:16", language = "tr", visualStyle = "auto" } = req.body || {};
   if (typeof prompt !== "string" || prompt.trim().length < 8) {
     return res.status(400).json({ error: "Lütfen en az 8 karakterlik bir video fikri yaz." });
   }
@@ -32,6 +35,7 @@ app.post("/api/projects", (req, res) => {
     duration: Math.min(Math.max(Number(duration) || 30, 10), 600),
     aspectRatio: aspectRatio === "16:9" ? "16:9" : "9:16",
     language,
+    visualStyle: ["auto", "realistic", "3d-animation", "anime", "2d-cartoon", "stick-figure", "storybook"].includes(visualStyle) ? visualStyle : "auto",
     status: "draft",
     scenes: [],
     createdAt: new Date().toISOString()
@@ -56,14 +60,28 @@ app.post("/api/projects/:id/plan-free", (req, res) => {
     const end = Math.max(start + 1, Math.floor((i + 1) * sentences.length / sceneCount));
     return sentences.slice(start, end).join(" ") || project.prompt;
   });
+  const styleLabels = {
+    auto: "Kullanıcı komutuna göre seçilecek görsel stil",
+    realistic: "Fotogerçekçi sinematik görüntü",
+    "3d-animation": "3D animasyon",
+    anime: "Anime",
+    "2d-cartoon": "2D çizgi film",
+    "stick-figure": "Çöp adam çizimi",
+    storybook: "Hikâye kitabı / suluboya illüstrasyonu"
+  };
+  const styleLabel = styleLabels[project.visualStyle] || styleLabels.auto;
   const base = Math.floor(project.duration / sceneCount);
   let remainder = project.duration - base * sceneCount;
   project.scenes = chunks.map((text, i) => ({
     scene_number: i + 1,
     duration_seconds: base + (remainder-- > 0 ? 1 : 0),
     title: ["Giriş", "Hikâyenin başlangıcı", "İlk gelişme", "Yeni bir an", "Dönüm noktası", "Sonuç", "Kapanış", "Final"][i] || `Sahne ${i + 1}`,
-    visual_prompt: text,
+    visual_style: project.visualStyle,
+    visual_style_description: styleLabel,
+    visual_prompt: text + " Görsel stil: " + styleLabel + ". Aynı karakter tasarımını ve kıyafetleri tüm sahnelerde koru.",
     narration: text,
+    character_continuity: "Karakterlerin yüzü, yaşı, kıyafeti, renkleri ve ayırt edici özellikleri sahneler boyunca değişmemeli.",
+    camera_direction: "Hikâyeye uygun plan, kamera açısı ve hareketi belirlenmeli.",
     status: "planned"
   }));
   project.status = "planned";
