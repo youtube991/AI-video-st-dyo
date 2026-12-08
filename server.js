@@ -2,6 +2,7 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
+import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -27,6 +28,10 @@ app.get("/api/config", (_req, res) => res.json({
   planningMode: "deterministic-segmentation",
   projectStorage: "in-memory",
   audioGenerationReady: false,
+  speechGenerationReady: true,
+  speechProvider: "Microsoft Edge Read Aloud (Edge TTS)",
+  musicGenerationReady: false,
+  soundEffectsGenerationReady: false,
   imageGenerationReady: false,
   videoGenerationReady: Boolean(process.env.AGNES_API_KEY)
 }));
@@ -269,6 +274,54 @@ app.get("/api/projects/:id/clips/:index", async (req, res) => {
   } catch (error) {
     res.status(502).json({ error: "Video klibi alınamadı: " + error.message });
   }
+});
+
+
+const ttsVoices = {
+  "tr-TR-AhmetNeural": "Türkçe erkek",
+  "tr-TR-EmelNeural": "Türkçe kadın",
+  "en-US-GuyNeural": "İngilizce erkek",
+  "en-US-JennyNeural": "İngilizce kadın"
+};
+async function synthesizeSpeech(text, voice) {
+  const tts = new MsEdgeTTS({ connectionTimeoutMs: 15000, synthesisTimeoutMs: 90000 });
+  await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+  const { audioStream } = tts.toStream(text);
+  const chunks = [];
+  for await (const chunk of audioStream) chunks.push(Buffer.from(chunk));
+  const audio = Buffer.concat(chunks);
+  if (!audio.length) throw new Error("Ses sağlayıcısı boş ses dosyası döndürdü.");
+  return audio;
+}
+app.post("/api/projects/:id/tts/:index", async (req, res) => {
+  const project = projects.get(req.params.id);
+  const index = Number(req.params.index);
+  const scene = project?.scenes?.[index];
+  if (!scene) return res.status(404).json({ error: "Sahne bulunamadı." });
+  const text = String(req.body?.text || scene.narration || "").trim();
+  const voice = String(req.body?.voice || "tr-TR-AhmetNeural");
+  if (!text || text.length > 5000) return res.status(400).json({ error: "Ses metni 1–5000 karakter arasında olmalı." });
+  if (!Object.hasOwn(ttsVoices, voice)) return res.status(400).json({ error: "Desteklenmeyen ses seçimi." });
+  try {
+    const audio = await synthesizeSpeech(text, voice);
+    project.audioTracks ||= [];
+    project.audioTracks[index] = { audio, voice, text, contentType: "audio/mpeg", createdAt: new Date().toISOString() };
+    res.json({ ok: true, sceneNumber: index + 1, voice: ttsVoices[voice], audioUrl: "/api/projects/" + project.id + "/tts/" + index, bytes: audio.length });
+  } catch (error) {
+    console.error("Edge TTS error:", error.message);
+    res.status(502).json({ error: "Ücretsiz seslendirme servisi şu anda yanıt vermedi. Biraz sonra tekrar dene." });
+  }
+});
+app.get("/api/projects/:id/tts/:index", (req, res) => {
+  const project = projects.get(req.params.id);
+  const index = Number(req.params.index);
+  const track = project?.audioTracks?.[index];
+  if (!track?.audio) return res.status(404).json({ error: "Bu sahne için seslendirme henüz oluşturulmadı." });
+  res.setHeader("Content-Type", track.contentType);
+  res.setHeader("Content-Length", track.audio.length);
+  res.setHeader("Content-Disposition", 'inline; filename="scene-' + (index + 1) + '-narration.mp3"');
+  res.setHeader("Cache-Control", "private, max-age=300");
+  res.send(track.audio);
 });
 
 app.get("/api/projects/:id", (req, res) => {
