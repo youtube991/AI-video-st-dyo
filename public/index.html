@@ -60,7 +60,7 @@ $("#create").addEventListener("click",async()=>{
  const prompt=$("#prompt").value.trim();if(prompt.length<8){$("#status").textContent="Önce video fikrini biraz daha anlat.";return}
  const b=$("#create");b.disabled=true;$("#status").textContent="Proje hazırlanıyor…";$("#result").style.display="none";$("#workflow").style.display="none";
  try{const p=await api("/api/projects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,duration:$("#duration").value,aspectRatio:$("#ratio").value,language:$("#language").value,visualStyle:$("#visualStyle").value})});
- projectId=p.id;$("#result").style.display="block";$("#result").innerHTML="<b>Proje hazırlık kaydı oluşturuldu.</b><br>Proje kodu: "+safe(p.id)+"<br>"+p.duration+" saniye · "+safe(p.aspectRatio)+"<br>Görsel tarz: "+safe($("#visualStyle option:checked").text());
+ projectId=p.id;$("#result").style.display="block";$("#result").innerHTML="<b>Proje hazırlık kaydı oluşturuldu.</b><br>Proje kodu: "+safe(p.id)+"<br>"+p.duration+" saniye · "+safe(p.aspectRatio)+"<br>Görsel tarz: "+safe($("#visualStyle option:checked").textContent);
  $("#workflow").style.display="block";$("#status").textContent="Proje hazır. Şimdi sahne planını oluştur.";scenes=[];
  }catch(e){$("#status").textContent=e.message}finally{b.disabled=false}
 });
