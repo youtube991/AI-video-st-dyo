@@ -45,7 +45,7 @@ const $=s=>document.querySelector(s);
 let projectId=null, pollTimer=null;
 async function api(url,options={}){const r=await fetch(url,options);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"İşlem başarısız.");return d}
 async function refreshConfig(){
- try{const c=await api("/api/config");$("#providerStatus").textContent=c.textProviderConfigured?"Pollinations bağlantısı hazır. Gerçek video ve ses üretimi için model erişimleri hesabında açık olmalı.":"AI bağlantısı bekliyor: Render ortam değişkenlerine POLLINATIONS_API_KEY eklenmeli. Anahtar telefondaki tarayıcıya değil sunucuya eklenir."; }
+ try{const c=await api("/api/config");$("#providerStatus").textContent=c.textProviderConfigured?"Pollinations anahtarı bağlı. Senaryo, video ve ses istekleri kredi kullanabilir; video modeli ayrıca seçilmelidir.":"AI bağlantısı bekliyor: Render ortam değişkenlerine POLLINATIONS_API_KEY eklenmeli. Anahtar telefondaki tarayıcıya değil sunucuya eklenir."; }
  catch(e){$("#providerStatus").textContent=e.message}
 }
 $("#create").addEventListener("click",async()=>{
@@ -58,8 +58,8 @@ $("#create").addEventListener("click",async()=>{
  }catch(e){$("#status").textContent=e.message}finally{btn.disabled=false}
 });
 $("#plan").addEventListener("click",async()=>{
- if(!projectId)return;const b=$("#plan");b.disabled=true;$("#status").textContent="Yapay zekâ senaryoyu ve sahneleri yazıyor…";
- try{const p=await api("/api/projects/"+projectId+"/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+ if(!projectId)return;if(!confirm("Senaryo oluşturma isteği AI sağlayıcısında kredi kullanabilir. Ücret çıkabileceğini kabul ederek devam ediyor musun?"))return;const b=$("#plan");b.disabled=true;$("#status").textContent="Yapay zekâ senaryoyu ve sahneleri yazıyor…";
+ try{const p=await api("/api/projects/"+projectId+"/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmPaidGeneration:true})});
  $("#sceneList").innerHTML="<h3 style='margin-bottom:8px'>"+(p.title||"Sahne planı")+"</h3>"+p.scenes.map(s=>"<div class='feature' style='margin:8px 0'><b>Sahne "+s.scene_number+" · "+s.duration_seconds+" sn</b><p>"+String(s.visual_prompt||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+"</p><p>"+String(s.narration||"")+"</p></div>").join("");
  $("#generate").disabled=false;$("#voice").disabled=false;$("#status").textContent="Sahne planı hazır. Video üretimi ayrı sağlayıcı kredisi kullanabilir.";
  }catch(e){$("#status").textContent=e.message}finally{b.disabled=false}
