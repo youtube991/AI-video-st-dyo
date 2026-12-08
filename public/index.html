@@ -89,7 +89,8 @@ async function refreshAiGeneration() {
       ).join("");
     }
     if (g.status === "completed") {
-      $("#generateAI").disabled = false;
+      $("#assembleAI").disabled = false;
+      $("#generateAI").disabled = true;
       $("#generateAI").textContent = "AI üretimi tamamlandı";
       return;
     }
