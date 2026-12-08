@@ -33,22 +33,22 @@ main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:cente
 <div class="actions"><button class="primary" id="generateAI" disabled>② Gerçek AI videosunu üret</button><span class="status" id="aiStatus">Gerçek video motoru anahtar bekliyor.</span></div>
 <div id="aiClips" class="result" style="display:none"></div>
 <div class="hint">Gerçek üretim Agnes AI'nin ücretsiz 720p Flash video modeliyle yapılır. Her sahne 4–12 saniyelik gerçek hareketli klip olarak üretilir. Üretim için AGNES_API_KEY gerekir; ücretsiz ortak kuyrukta bekleme olabilir.</div>
-<div class="actions"><button class="secondary" id="export" disabled>Eski metin taslağı (AI video değildir)</button></div>
+<div class="actions"><button class="primary" id="assembleAI" disabled>③ Gerçek AI kliplerini birleştir ve indir</button></div>
 <div class="hint" style="margin-top:12px">Otomatik seslendirme ve müzik üretimi henüz etkin değil. Kullanıcıdan dosya yüklemesi istenmez.</div>
 <div class="actions" style="margin-top:12px">
 <label style="display:flex;gap:8px;align-items:center;color:var(--muted)"><input id="captionsOn" type="checkbox" checked> Videoda altyazıları göster</label>
 <button class="secondary" id="srt" disabled>Altyazıyı indir (.srt)</button>
 </div>
-<div class="hint">Görsel tarz ve karakter devamlılığı bilgileri projeye kaydedilir. Sahne bölme işlemi kural tabanlıdır; gerçek AI senaryo, görüntü, animasyon, seslendirme veya müzik üretimi henüz etkin değildir. WebM dışa aktarma yalnızca hareketli metin taslağıdır.</div>
+<div class="hint">Tamamlanan sahneler gerçek AI video klipleridir. Klipleri birleştirme işlemi tarayıcında yapılır. Bu aşamada otomatik konuşma ve müzik üretimi henüz eklenmemiştir.</div>
 <div id="sceneList" style="margin-top:14px"></div>
-<canvas id="preview"></canvas>
+<canvas id="preview" style="display:none"></canvas>
 </div>
 <div class="notice">Ücretsiz mod: Ücretli API, abonelik veya kredi tüketen üretim servisi kullanılmaz. Video taslağı tarayıcında oluşturulur; uzun videolar cihazının belleğine ve hızına bağlıdır.</div>
 </section>
 <section class="features">
 <div class="feature"><span>🎨</span><b>Görsel tarz</b><p>Gerçekçi, 3D, anime, çizgi film veya çöp adam.</p></div><div class="feature"><span>🎬</span><b>Sahne planı</b><p>Fikrini sıralı sahnelere ayır.</p></div>
-<div class="feature"><span>✨</span><b>Hareketli taslak</b><p>Animasyonlu başlık ve sahne kartları.</p></div>
-<div class="feature"><span>📱</span><b>Cihazında dışa aktar</b><p>Ücretsiz WebM video dosyası.</p></div>
+<div class="feature"><span>✨</span><b>Gerçek AI video</b><p>Metin komutundan hareketli video klipleri.</p></div>
+<div class="feature"><span>📱</span><b>Videoyu birleştir</b><p>Üretilen gerçek klipleri tek dosyada indir.</p></div>
 </section>
 </main>
 <script>
@@ -68,7 +68,7 @@ $("#plan").addEventListener("click",async()=>{
  if(!projectId)return;const b=$("#plan");b.disabled=true;$("#status").textContent="Ücretsiz sahne planı hazırlanıyor…";
  try{const p=await api("/api/projects/"+projectId+"/plan-free",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});scenes=p.scenes;
  $("#sceneList").innerHTML="<h3>Video sahneleri</h3>"+scenes.map(s=>"<div class='scene'><b>Sahne "+s.scene_number+" · "+s.duration_seconds+" sn — "+safe(s.title)+"</b><p>"+safe(s.visual_prompt)+"</p></div>").join("");
- $("#export").disabled=false;$("#generateAI").disabled=false;$("#srt").disabled=false;$("#status").textContent=scenes.length+" sahne hazır. Gerçek AI video üretimini başlatabilirsin.";
+ $("#generateAI").disabled=false;$("#srt").disabled=false;$("#status").textContent=scenes.length+" sahne hazır. Gerçek AI video üretimini başlatabilirsin.";
  }catch(e){$("#status").textContent=e.message}finally{b.disabled=false}
 });
 
@@ -140,45 +140,94 @@ $("#srt").addEventListener("click",()=>{
  scenes.forEach((scene,i)=>{const start=cursor;cursor+=Number(scene.duration_seconds)||0;const text=String(scene.narration||scene.visual_prompt||"").trim();if(text)items.push((items.length+1)+"\n"+srtTime(start)+" --> "+srtTime(cursor)+"\n"+text)});
  const blob=new Blob([items.join("\n\n")],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-altyazi.srt";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 });
-$("#export").addEventListener("click",async()=>{
- if(!scenes.length)return;const btn=$("#export");btn.disabled=true;$("#plan").disabled=true;
- const vertical=$("#ratio").value==="9:16",canvas=$("#preview"),ctx=canvas.getContext("2d");
- canvas.width=vertical?720:1280;canvas.height=vertical?1280:720;canvas.style.display="block";
- if(!window.MediaRecorder||!canvas.captureStream){$("#status").textContent="Bu tarayıcı video kaydını desteklemiyor. Bilgisayarda Chrome veya Edge kullan.";btn.disabled=false;$("#plan").disabled=false;return}
- const stream=canvasStream(canvas,24);
- let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm;codecs=vp8";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";
- let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3500000})}catch(e){$("#status").textContent="Tarayıcı video kaydını başlatamadı.";btn.disabled=false;$("#plan").disabled=false;return}
- const chunks=[];recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
- const finished=new Promise(resolve=>{recorder.onstop=()=>resolve(new Blob(chunks,{type:"video/webm"}))});
- recorder.start(500);const total=scenes.reduce((a,s)=>a+Number(s.duration_seconds),0);let global=0;
- const draw=(scene,elapsed)=>{
-  const w=canvas.width,h=canvas.height;const progress=Math.min(1,elapsed/scene.duration_seconds);
-  const grad=ctx.createLinearGradient(0,0,w,h);grad.addColorStop(0,"#17162e");grad.addColorStop(1,"#102c32");ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
-  const t=elapsed*0.45;ctx.globalAlpha=.18;ctx.fillStyle="#a18cff";ctx.beginPath();ctx.arc(w*.78+Math.sin(t)*35,h*.24,Math.min(w,h)*.17,0,Math.PI*2);ctx.fill();ctx.fillStyle="#62d9c3";ctx.beginPath();ctx.arc(w*.18,h*.78+Math.cos(t)*28,Math.min(w,h)*.12,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
-  const pad=w*.1;ctx.textAlign="left";ctx.fillStyle="#8ee8d5";ctx.font="600 "+Math.round(w*.027)+"px system-ui";ctx.fillText("AI VIDEO STUDIO  /  SAHNE "+scene.scene_number,pad,h*.17);
-  ctx.fillStyle="#ffffff";ctx.font="700 "+Math.round(w*.065)+"px system-ui";wrapText(ctx,scene.title,pad,h*.32,w-pad*2,Math.round(w*.085),2);
-  ctx.fillStyle="#d6d9e8";ctx.font="400 "+Math.round(w*.035)+"px system-ui";wrapText(ctx,scene.visual_prompt,pad,h*.48,w-pad*2,Math.round(w*.055),6);
-  if($("#captionsOn").checked && scene.narration){
-  const captionText=String(scene.narration);
-  ctx.font="600 "+Math.round(w*.029)+"px system-ui";
-  const words=captionText.split(/\s+/);let lines=[],line="";
-  for(const word of words){const test=line?line+" "+word:word;if(ctx.measureText(test).width>w-pad*2-36&&line){lines.push(line);line=word}else line=test}
-  if(line)lines.push(line);const shown=lines.slice(0,2);
-  const boxY=h*.70, boxH=Math.round(w*.12);
-  ctx.fillStyle="#080b14cc";ctx.fillRect(pad,boxY,w-pad*2,boxH);
-  ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.font="600 "+Math.round(w*.029)+"px system-ui";
-  shown.forEach((l,i)=>ctx.fillText(l,w/2,boxY+boxH*.42+i*Math.round(w*.038),w-pad*2-24));
-  ctx.textAlign="left";
- }
- ctx.fillStyle="#ffffff22";ctx.fillRect(pad,h*.84,w-pad*2,8);ctx.fillStyle="#8ee8d5";ctx.fillRect(pad,h*.84,(w-pad*2)*progress,8);
-  ctx.fillStyle="#aeb5c9";ctx.font="400 "+Math.round(w*.022)+"px system-ui";ctx.fillText("SAHNE "+scene.scene_number+" / "+scenes.length,pad,h*.89);ctx.fillText("ÜCRETSİZ TASLAK",pad,h*.93);
- };
- try{
-  for(const scene of scenes){const duration=Math.max(1,Number(scene.duration_seconds)||5);const start=performance.now();while((performance.now()-start)/1000<duration){const elapsed=(performance.now()-start)/1000;draw(scene,elapsed);$("#status").textContent="Video hazırlanıyor… "+Math.min(99,Math.round(global/total*100))+"%";await new Promise(r=>setTimeout(r,1000/24))}global+=duration;draw(scene,duration)}
-  recorder.stop();const blob=await finished;stream.getTracks().forEach(t=>t.stop());const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-studio-taslak.webm";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  $("#status").textContent="Video taslağı indirildi. Dosya: WebM.";
- }catch(e){try{recorder.stop()}catch{};$("#status").textContent="Video dışa aktarma sırasında hata oluştu: "+e.message}
- finally{btn.disabled=false;$("#plan").disabled=false}
+
+$("#assembleAI").addEventListener("click", async () => {
+  const button = $("#assembleAI");
+  button.disabled = true;
+  const canvas = $("#preview");
+  const ctx = canvas.getContext("2d");
+  const vertical = $("#ratio").value === "9:16";
+  canvas.width = vertical ? 720 : 1280;
+  canvas.height = vertical ? 1280 : 720;
+  canvas.style.display = "block";
+  if (!window.MediaRecorder || !canvas.captureStream) {
+    $("#aiStatus").textContent = "Bu tarayıcı gerçek klipleri birleştirmeyi desteklemiyor.";
+    button.disabled = false;
+    return;
+  }
+  let audioContext;
+  let recorder;
+  let stream;
+  try {
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    await audioContext.resume();
+    const audioOut = audioContext.createMediaStreamDestination();
+    stream = canvas.captureStream(24);
+    audioOut.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+    let mime = "video/mp4";
+    if (!MediaRecorder.isTypeSupported(mime)) mime = "video/webm;codecs=vp9";
+    if (!MediaRecorder.isTypeSupported(mime)) mime = "video/webm";
+    recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
+    const chunks = [];
+    recorder.ondataavailable = event => { if (event.data && event.data.size) chunks.push(event.data); };
+    const finished = new Promise(resolve => { recorder.onstop = () => resolve(new Blob(chunks, { type: mime })); });
+    recorder.start(500);
+    const generation = await api("/api/projects/" + projectId + "/generation");
+    const clips = generation.generation.clips || [];
+    for (let i = 0; i < clips.length; i++) {
+      $("#aiStatus").textContent = "Gerçek AI klipleri birleştiriliyor… " + (i + 1) + "/" + clips.length;
+      const video = document.createElement("video");
+      video.playsInline = true;
+      video.preload = "auto";
+      video.src = "/api/projects/" + projectId + "/clips/" + i;
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = resolve;
+        video.onerror = () => reject(new Error("Sahne " + (i + 1) + " videosu yüklenemedi."));
+        video.load();
+      });
+      const source = audioContext.createMediaElementSource(video);
+      source.connect(audioOut);
+      await video.play();
+      await new Promise((resolve, reject) => {
+        const draw = () => {
+          if (video.error) return reject(new Error("Video oynatılamadı."));
+          if (video.ended) return resolve();
+          ctx.fillStyle = "#000";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
+          const width = video.videoWidth * scale;
+          const height = video.videoHeight * scale;
+          ctx.drawImage(video, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+          requestAnimationFrame(draw);
+        };
+        requestAnimationFrame(draw);
+      });
+      source.disconnect();
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
+    recorder.stop();
+    const blob = await finished;
+    stream.getTracks().forEach(track => track.stop());
+    await audioContext.close();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const extension = mime.includes("mp4") ? "mp4" : "webm";
+    link.download = "ai-video-studio-gercek-video." + extension;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    $("#aiStatus").textContent = "Gerçek AI sahneleri tek videoda birleştirildi ve indirildi (" + extension.toUpperCase() + ").";
+  } catch (error) {
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    if (audioContext) { try { await audioContext.close(); } catch {} }
+    $("#aiStatus").textContent = "Birleştirme hatası: " + error.message;
+    button.disabled = false;
+  }
 });
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 </script></body></html>
