@@ -15,7 +15,7 @@ main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:cente
 <body>
 <header><div class="brand"><div class="logo">AI</div><span>AI Video Studio</span></div><span class="pill">Ücretsiz video atölyesi</span></header>
 <main>
-<section class="hero"><h1>Fikrini videoya dönüştür.</h1><p>Video fikrini sahnelere ayır, hareketli taslağını oluştur ve cihazına kaydet.</p></section>
+<section class="hero"><h1>Fikrini videoya dönüştür.</h1><p>Tek bir metin komutuyla proje ve sahne taslağı hazırla. Gerçek AI görüntü ve video üretimi henüz etkin değil.</p></section>
 <section class="panel">
 <label class="field-label" for="prompt">Nasıl bir video oluşturmak istiyorsun?</label>
 <textarea id="prompt" placeholder="Örnek: Ormanda kaybolan küçük bir tilkinin cesaretini anlatan, sinematik ve duygusal bir kısa film..."></textarea>
@@ -29,17 +29,13 @@ main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:cente
 <div class="actions"><button class="primary" id="create">✦ Video projesi oluştur</button><span class="status" id="status">Ücretsiz taslak motoru hazır.</span></div>
 <div class="result" id="result"></div>
 <div id="workflow" style="display:none;margin-top:16px">
-<div class="actions"><button class="primary" id="plan">① Sahne planını oluştur</button><button class="secondary" id="export" disabled>② Hareketli videoyu dışa aktar</button></div>
-<div class="control" style="margin-top:14px">
-<label class="field-label" for="musicFile">🎵 Arka plan müziği (isteğe bağlı)</label>
-<input id="musicFile" type="file" accept="audio/*" style="max-width:100%;color:var(--muted)">
-<div class="hint">Kendi cihazındaki ses dosyasını seç. Dosya sunucuya yüklenmez; videoya tarayıcında eklenir.</div>
-</div>
+<div class="actions"><button class="primary" id="plan">① Sahne taslağını oluştur</button><button class="secondary" id="export" disabled>② Hareketli videoyu dışa aktar</button></div>
+<div class="hint" style="margin-top:12px">Otomatik seslendirme ve müzik üretimi henüz etkin değil. Kullanıcıdan dosya yüklemesi istenmez.</div>
 <div class="actions" style="margin-top:12px">
 <label style="display:flex;gap:8px;align-items:center;color:var(--muted)"><input id="captionsOn" type="checkbox" checked> Videoda altyazıları göster</label>
 <button class="secondary" id="srt" disabled>Altyazıyı indir (.srt)</button>
 </div>
-<div class="hint">Görsel tarz ve karakter devamlılığı bilgileri projeye kaydedilir. Bu sürüm henüz gerçek AI görüntü, animasyon veya ses üretmez; mevcut WebM dışa aktarma yalnızca taslak niteliğindedir.</div>
+<div class="hint">Görsel tarz ve karakter devamlılığı bilgileri projeye kaydedilir. Sahne bölme işlemi kural tabanlıdır; gerçek AI senaryo, görüntü, animasyon, seslendirme veya müzik üretimi henüz etkin değildir. WebM dışa aktarma yalnızca hareketli metin taslağıdır.</div>
 <div id="sceneList" style="margin-top:14px"></div>
 <canvas id="preview"></canvas>
 </div>
@@ -92,21 +88,7 @@ $("#export").addEventListener("click",async()=>{
  const vertical=$("#ratio").value==="9:16",canvas=$("#preview"),ctx=canvas.getContext("2d");
  canvas.width=vertical?720:1280;canvas.height=vertical?1280:720;canvas.style.display="block";
  if(!window.MediaRecorder||!canvas.captureStream){$("#status").textContent="Bu tarayıcı video kaydını desteklemiyor. Bilgisayarda Chrome veya Edge kullan.";btn.disabled=false;$("#plan").disabled=false;return}
- let stream=canvasStream(canvas,24),audioContext=null,audioSource=null,audioElementUrl=null;
- const musicFile=$("#musicFile").files[0];
- if(musicFile && (window.AudioContext||window.webkitAudioContext)){
-  try{
-   audioContext=new (window.AudioContext||window.webkitAudioContext)();
-   await audioContext.resume();
-   const bytes=await musicFile.arrayBuffer();
-   const audioBuffer=await audioContext.decodeAudioData(bytes);
-   audioSource=audioContext.createBufferSource();audioSource.buffer=audioBuffer;audioSource.loop=true;
-   const gain=audioContext.createGain();gain.gain.value=0.22;
-   const destination=audioContext.createMediaStreamDestination();
-   audioSource.connect(gain);gain.connect(destination);audioSource.start();
-   destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
-  }catch(audioError){console.warn("Audio could not be added",audioError);$("#status").textContent="Müzik okunamadı; videosuz ses kaydıyla devam ediliyor."}
- }
+ const stream=canvasStream(canvas,24);
  let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm;codecs=vp8";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";
  let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3500000})}catch(e){$("#status").textContent="Tarayıcı video kaydını başlatamadı.";btn.disabled=false;$("#plan").disabled=false;return}
  const chunks=[];recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
@@ -136,7 +118,7 @@ $("#export").addEventListener("click",async()=>{
  };
  try{
   for(const scene of scenes){const duration=Math.max(1,Number(scene.duration_seconds)||5);const start=performance.now();while((performance.now()-start)/1000<duration){const elapsed=(performance.now()-start)/1000;draw(scene,elapsed);$("#status").textContent="Video hazırlanıyor… "+Math.min(99,Math.round(global/total*100))+"%";await new Promise(r=>setTimeout(r,1000/24))}global+=duration;draw(scene,duration)}
-  recorder.stop();const blob=await finished;stream.getTracks().forEach(t=>t.stop());if(audioSource){try{audioSource.stop()}catch{}}if(audioContext){try{await audioContext.close()}catch{}}const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-studio-taslak.webm";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  recorder.stop();const blob=await finished;stream.getTracks().forEach(t=>t.stop());const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-studio-taslak.webm";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   $("#status").textContent="Video taslağı indirildi. Dosya: WebM.";
  }catch(e){try{recorder.stop()}catch{};$("#status").textContent="Video dışa aktarma sırasında hata oluştu: "+e.message}
  finally{btn.disabled=false;$("#plan").disabled=false}
