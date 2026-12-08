@@ -136,6 +136,7 @@ async function agnesCall(path, options = {}) {
 
 async function submitAgnesScene(project, sceneIndex) {
   const scene = project.scenes[sceneIndex];
+  project.aiGeneration = { ...(project.aiGeneration || {}), currentScene: sceneIndex, status: "starting" };
   const seconds = String(Math.min(12, Math.max(4, Math.round(Number(scene.duration_seconds) || 5))));
   const aspect = project.aspectRatio === "9:16" ? "9:16" : "16:9";
   const prompt = [
@@ -184,7 +185,7 @@ app.post("/api/projects/:id/generate-ai", async (req, res) => {
     return res.status(409).json({ error: "Bu proje için AI video üretimi zaten başlatılmış.", generation: state });
   }
   try {
-    const nextIndex = state?.status === "queue_full" ? state.currentScene : 0;
+    const nextIndex = state ? (Number(state.currentScene) || 0) : 0;
     project.aiGeneration = { status: "starting", currentScene: nextIndex, clips: state?.clips || [], startedAt: state?.startedAt || new Date().toISOString() };
     await submitAgnesScene(project, nextIndex);
     res.status(202).json({ generation: project.aiGeneration });
@@ -243,6 +244,28 @@ app.get("/api/projects/:id/generation", async (req, res) => {
     state.error = error.message;
     state.updatedAt = new Date().toISOString();
     res.status(error.status || 502).json({ generation: state, error: state.error, totalScenes: project.scenes.length });
+  }
+});
+
+
+app.get("/api/projects/:id/clips/:index", async (req, res) => {
+  const project = projects.get(req.params.id);
+  const index = Number(req.params.index);
+  const clip = project?.aiGeneration?.clips?.[index];
+  if (!clip?.videoUrl) return res.status(404).json({ error: "Video klibi bulunamadı." });
+  try {
+    const url = new URL(clip.videoUrl);
+    if (url.protocol !== "https:") return res.status(400).json({ error: "Geçersiz video adresi." });
+    const upstream = await fetch(url, { signal: AbortSignal.timeout(60000) });
+    if (!upstream.ok) return res.status(502).json({ error: "Video dosyası sağlayıcıdan alınamadı." });
+    const contentType = upstream.headers.get("content-type") || "video/mp4";
+    const bytes = Buffer.from(await upstream.arrayBuffer());
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Length", bytes.length);
+    res.setHeader("Cache-Control", "private, max-age=300");
+    res.send(bytes);
+  } catch (error) {
+    res.status(502).json({ error: "Video klibi alınamadı: " + error.message });
   }
 });
 
