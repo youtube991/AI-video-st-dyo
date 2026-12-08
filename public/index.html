@@ -2,81 +2,97 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10111b"><meta name="description" content="Fikrini yapay zekâ ile videoya dönüştür.">
+<meta name="theme-color" content="#10111b"><meta name="description" content="Ücretsiz video taslağı oluştur ve dışa aktar.">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>AI Video Studio</title>
 <style>
 :root{color-scheme:dark;--bg:#0c0d14;--panel:#151724;--line:#292d40;--muted:#9ba2b8;--text:#f6f7fb;--accent:#9b8cff;--accent2:#63d8c2}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% -10%,#29234b 0,transparent 40%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif;min-height:100vh}
 header{max-width:1050px;margin:auto;padding:22px 20px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;gap:12px;align-items:center;font-weight:750;font-size:18px}.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#5edac5);display:grid;place-items:center;color:#111;font-weight:900}.pill{font-size:12px;color:#c8c2ff;border:1px solid #514a7c;border-radius:99px;padding:5px 10px}
-main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:center;margin:30px auto 28px}.hero h1{font-size:clamp(30px,6vw,48px);line-height:1.1;margin:0 0 12px;letter-spacing:-1.5px}.hero p{color:var(--muted);margin:0 auto;max-width:620px}.panel{background:linear-gradient(160deg,#191c2b,#121420);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 20px 70px #0005}.field-label{display:block;font-weight:650;margin:0 0 9px}.hint{font-size:12px;color:var(--muted);margin-top:7px}textarea{width:100%;min-height:150px;resize:vertical;background:#0d0f19;border:1px solid #34384d;border-radius:14px;padding:15px;color:var(--text);font:inherit;outline:none}textarea:focus,select:focus{border-color:var(--accent)}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.control{background:#10121d;border:1px solid var(--line);border-radius:13px;padding:12px}select{width:100%;background:transparent;border:0;color:var(--text);font:inherit;outline:none}option{background:#151724}.actions{display:flex;gap:12px;align-items:center;margin-top:18px;flex-wrap:wrap}.primary{border:0;border-radius:13px;padding:13px 20px;background:linear-gradient(100deg,#a18cff,#62d9c3);color:#11131b;font-weight:800;font-size:15px;cursor:pointer;min-height:48px}.primary:disabled{opacity:.55;cursor:wait}.status{color:var(--muted);font-size:13px}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}.feature{padding:16px;border:1px solid var(--line);border-radius:16px;background:#121521}.feature b{display:block;margin:7px 0 3px}.feature p{margin:0;color:var(--muted);font-size:13px}.icon{font-size:21px}.notice{margin-top:16px;padding:12px 14px;border-radius:12px;background:#252139;color:#d5d0ff;font-size:13px}.result{display:none;margin-top:18px;padding:16px;border:1px solid #35675f;background:#10221f;border-radius:14px;overflow-wrap:anywhere}
-@media(max-width:650px){header{padding:16px}.pill{display:none}main{margin:14px auto;padding:0 13px 40px}.hero{margin:20px auto}.panel{padding:16px;border-radius:18px}.controls,.features{grid-template-columns:1fr}.actions .primary{width:100%}}
+main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:center;margin:30px auto 28px}.hero h1{font-size:clamp(30px,6vw,48px);line-height:1.1;margin:0 0 12px;letter-spacing:-1.5px}.hero p{color:var(--muted);margin:0 auto;max-width:620px}.panel{background:linear-gradient(160deg,#191c2b,#121420);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 20px 70px #0005}.field-label{display:block;font-weight:650;margin:0 0 9px}.hint{font-size:12px;color:var(--muted);margin-top:7px}textarea{width:100%;min-height:150px;resize:vertical;background:#0d0f19;border:1px solid #34384d;border-radius:14px;padding:15px;color:var(--text);font:inherit;outline:none}textarea:focus,select:focus{border-color:var(--accent)}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.control{background:#10121d;border:1px solid var(--line);border-radius:13px;padding:12px}select{width:100%;background:transparent;border:0;color:var(--text);font:inherit;outline:none}option{background:#151724}.actions{display:flex;gap:12px;align-items:center;margin-top:18px;flex-wrap:wrap}.primary{border:0;border-radius:13px;padding:13px 20px;background:linear-gradient(100deg,#a18cff,#62d9c3);color:#11131b;font-weight:800;font-size:15px;cursor:pointer;min-height:48px}.primary:disabled{opacity:.55;cursor:wait}.secondary{border:1px solid #4b5068;border-radius:13px;padding:12px 18px;background:#202337;color:var(--text);font-weight:700;cursor:pointer;min-height:48px}.status{color:var(--muted);font-size:13px}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}.feature{padding:16px;border:1px solid var(--line);border-radius:16px;background:#121521}.feature b{display:block;margin:7px 0 3px}.feature p{margin:0;color:var(--muted);font-size:13px}.notice{margin-top:16px;padding:12px 14px;border-radius:12px;background:#252139;color:#d5d0ff;font-size:13px}.result{display:none;margin-top:18px;padding:16px;border:1px solid #35675f;background:#10221f;border-radius:14px;overflow-wrap:anywhere}.scene{margin:10px 0;padding:14px;border:1px solid var(--line);border-radius:13px;background:#10121d}.scene p{color:var(--muted);margin:5px 0 0}canvas{display:none;width:100%;max-width:340px;margin:18px auto;border-radius:14px;border:1px solid var(--line);background:#10121d}
+@media(max-width:650px){header{padding:16px}.pill{display:none}main{margin:14px auto;padding:0 13px 40px}.hero{margin:20px auto}.panel{padding:16px;border-radius:18px}.controls,.features{grid-template-columns:1fr}.actions .primary,.actions .secondary{width:100%}}
 </style></head>
 <body>
-<header><div class="brand"><div class="logo">AI</div><span>AI Video Studio</span></div><span class="pill">Yapay zekâ video atölyesi</span></header>
+<header><div class="brand"><div class="logo">AI</div><span>AI Video Studio</span></div><span class="pill">Ücretsiz video atölyesi</span></header>
 <main>
-<section class="hero"><h1>Fikrini videoya dönüştür.</h1><p>Senaryonu anlat. Sahne planını, seslendirmeyi ve video üretimini tek bir çalışma alanından yönet.</p></section>
+<section class="hero"><h1>Fikrini videoya dönüştür.</h1><p>Video fikrini sahnelere ayır, hareketli taslağını oluştur ve cihazına kaydet.</p></section>
 <section class="panel">
 <label class="field-label" for="prompt">Nasıl bir video oluşturmak istiyorsun?</label>
 <textarea id="prompt" placeholder="Örnek: Ormanda kaybolan küçük bir tilkinin cesaretini anlatan, sinematik ve duygusal bir kısa film..."></textarea>
-<div class="hint">Karakterleri, olayları, anlatım tarzını ve istediğin sahneleri yazabilirsin.</div>
+<div class="hint">Hikâyeni, karakterleri, olayları ve anlatım tarzını yaz.</div>
 <div class="controls">
 <div class="control"><label class="field-label" for="duration">Video süresi</label><select id="duration"><option value="30">30 saniye</option><option value="60">1 dakika</option><option value="120">2 dakika</option><option value="300">5 dakika</option><option value="600">10 dakika</option></select></div>
 <div class="control"><label class="field-label" for="ratio">Video formatı</label><select id="ratio"><option value="9:16">Dikey · Shorts / Reels</option><option value="16:9">Yatay · YouTube</option></select></div>
-<div class="control"><label class="field-label" for="language">Dil</label><select id="language"><option value="tr">Türkçe</option><option value="en">İngilizce</option><option value="auto">Otomatik</option></select></div>
+<div class="control"><label class="field-label" for="language">Dil</label><select id="language"><option value="tr">Türkçe</option><option value="en">İngilizce</option></select></div>
 </div>
-<div class="actions"><button class="primary" id="create">✦ Video projesi oluştur</button><span class="status" id="status">Yeni projen için hazır.</span></div>
+<div class="actions"><button class="primary" id="create">✦ Video projesi oluştur</button><span class="status" id="status">Ücretsiz taslak motoru hazır.</span></div>
 <div class="result" id="result"></div>
-<div class="workflow" id="workflow" style="display:none;margin-top:16px">
-  <div class="actions"><button class="primary" id="plan" disabled>① Ücretsiz senaryo motoru hazırlanıyor</button><button class="primary" id="generate" disabled>② Ücretsiz video motoru hazırlanıyor</button><button class="primary" id="voice" disabled>③ Ücretsiz ses motoru hazırlanıyor</button></div>
-  <div class="hint" id="providerStatus">Ücretli ve kredi tüketen tüm AI bağlantıları kapalı. Ücretsiz yerel üretim altyapısı henüz kurulmadı.</div>
-  <div id="sceneList" style="margin-top:14px"></div>
+<div id="workflow" style="display:none;margin-top:16px">
+<div class="actions"><button class="primary" id="plan">① Sahne planını oluştur</button><button class="secondary" id="export" disabled>② Hareketli videoyu dışa aktar</button></div>
+<div class="hint">Dışa aktarma cihazının tarayıcısında yapılır. Bu sürüm metin ve hareket efektlerinden oluşan WebM video taslağı üretir; henüz AI ile gerçek görüntü veya ses üretmez.</div>
+<div id="sceneList" style="margin-top:14px"></div>
+<canvas id="preview"></canvas>
 </div>
-<div class="notice">Ücretsiz kullanım ilkesi: Ücretli API, kredi tüketen servis veya abonelik bağlantısı kullanılmaz. Ücretsiz yerel üretim motoru tamamlanana kadar senaryo, video ve ses üretim düğmeleri kapalıdır. Bu sürüm henüz gerçek AI video üretmez.</div>
+<div class="notice">Ücretsiz mod: Ücretli API, abonelik veya kredi tüketen üretim servisi kullanılmaz. Video taslağı tarayıcında oluşturulur; uzun videolar cihazının belleğine ve hızına bağlıdır.</div>
 </section>
 <section class="features">
-<div class="feature"><span class="icon">🎬</span><b>Sahne sahne üretim</b><p>Senaryonu sahnelere ayırmaya uygun proje yapısı.</p></div>
-<div class="feature"><span class="icon">🎙️</span><b>Ses ve anlatım</b><p>Seslendirme ve müzik için ayrı üretim katmanı.</p></div>
-<div class="feature"><span class="icon">📱</span><b>Telefona uygun</b><p>iPhone ve Android ekranlarına uyumlu arayüz.</p></div>
+<div class="feature"><span>🎬</span><b>Sahne planı</b><p>Fikrini sıralı sahnelere ayır.</p></div>
+<div class="feature"><span>✨</span><b>Hareketli taslak</b><p>Animasyonlu başlık ve sahne kartları.</p></div>
+<div class="feature"><span>📱</span><b>Cihazında dışa aktar</b><p>Ücretsiz WebM video dosyası.</p></div>
 </section>
 </main>
 <script>
 const $=s=>document.querySelector(s);
-let projectId=null, pollTimer=null;
+let projectId=null, scenes=[];
 async function api(url,options={}){const r=await fetch(url,options);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"İşlem başarısız.");return d}
-async function refreshConfig(){
- $("#providerStatus").textContent="Ücretli sağlayıcılar güvenlik amacıyla devre dışı. Ücretsiz yerel üretim motoru hazırlanıyor.";
-}
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("#create").addEventListener("click",async()=>{
  const prompt=$("#prompt").value.trim();if(prompt.length<8){$("#status").textContent="Önce video fikrini biraz daha anlat.";return}
- const btn=$("#create");btn.disabled=true;$("#status").textContent="Proje hazırlanıyor…";$("#result").style.display="none";$("#workflow").style.display="none";
- try{
-  const data=await api("/api/projects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,duration:$("#duration").value,aspectRatio:$("#ratio").value,language:$("#language").value})});
-  projectId=data.id;$("#result").style.display="block";$("#result").innerHTML="<b>Proje taslağın oluşturuldu.</b><br>Proje kodu: "+data.id+"<br>Süre: "+data.duration+" saniye · Format: "+data.aspectRatio;
-  $("#workflow").style.display="block";$("#status").textContent="Taslak hazır. Şimdi senaryo ve sahne planını oluşturabilirsin.";refreshConfig();
- }catch(e){$("#status").textContent=e.message}finally{btn.disabled=false}
-});
-$("#plan").addEventListener("click",async()=>{
- if(!projectId)return;if(!confirm("Senaryo oluşturma isteği AI sağlayıcısında kredi kullanabilir. Ücret çıkabileceğini kabul ederek devam ediyor musun?"))return;const b=$("#plan");b.disabled=true;$("#status").textContent="Yapay zekâ senaryoyu ve sahneleri yazıyor…";
- try{const p=await api("/api/projects/"+projectId+"/plan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmPaidGeneration:true})});
- $("#sceneList").innerHTML="<h3 style='margin-bottom:8px'>"+(p.title||"Sahne planı")+"</h3>"+p.scenes.map(s=>"<div class='feature' style='margin:8px 0'><b>Sahne "+s.scene_number+" · "+s.duration_seconds+" sn</b><p>"+String(s.visual_prompt||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+"</p><p>"+String(s.narration||"")+"</p></div>").join("");
- $("#generate").disabled=false;$("#voice").disabled=false;$("#status").textContent="Sahne planı hazır. Video üretimi ayrı sağlayıcı kredisi kullanabilir.";
+ const b=$("#create");b.disabled=true;$("#status").textContent="Proje hazırlanıyor…";$("#result").style.display="none";$("#workflow").style.display="none";
+ try{const p=await api("/api/projects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,duration:$("#duration").value,aspectRatio:$("#ratio").value,language:$("#language").value})});
+ projectId=p.id;$("#result").style.display="block";$("#result").innerHTML="<b>Proje taslağın oluşturuldu.</b><br>Proje kodu: "+safe(p.id)+"<br>"+p.duration+" saniye · "+safe(p.aspectRatio);
+ $("#workflow").style.display="block";$("#status").textContent="Proje hazır. Şimdi sahne planını oluştur.";scenes=[];
  }catch(e){$("#status").textContent=e.message}finally{b.disabled=false}
 });
-$("#generate").addEventListener("click",async()=>{
- if(!projectId)return;
- if(!confirm("DİKKAT: Her sahne için ayrı AI video isteği gönderilecek. Sağlayıcının ücretlendirmesine göre hesabından kredi/ücret düşebilir. Üretimi şimdi başlatmak istiyor musun?"))return;
- const b=$("#generate");b.disabled=true;$("#status").textContent="Video sahneleri sırayla gönderiliyor…";
- try{await api("/api/projects/"+projectId+"/generate-scenes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmPaidGeneration:true})});
- if(pollTimer)clearInterval(pollTimer);pollTimer=setInterval(async()=>{try{const p=await api("/api/projects/"+projectId);$("#sceneList").innerHTML="<h3>Sahne üretim durumu</h3>"+p.scenes.map(s=>"<div class='feature' style='margin:8px 0'><b>Sahne "+s.scene_number+": "+s.status+"</b><p>"+(s.error||"")+"</p>"+(s.videoUrl?"<a target='_blank' rel='noopener' href='"+s.videoUrl+"'>Üretilen MP4 sahnesini aç</a>":"")+"</div>").join("");if(["scenes_ready","partial_or_failed"].includes(p.status)){clearInterval(pollTimer);$("#status").textContent=p.status==="scenes_ready"?"Sahneler hazır. Henüz tek MP4 dosyası olarak birleştirilmedi.":"Bazı sahneler başarısız oldu; durumları yukarıda.";$("#generate").disabled=false}}catch(e){$("#status").textContent=e.message}},7000);
- }catch(e){$("#status").textContent=e.message;b.disabled=false}
+$("#plan").addEventListener("click",async()=>{
+ if(!projectId)return;const b=$("#plan");b.disabled=true;$("#status").textContent="Ücretsiz sahne planı hazırlanıyor…";
+ try{const p=await api("/api/projects/"+projectId+"/plan-free",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});scenes=p.scenes;
+ $("#sceneList").innerHTML="<h3>Video sahneleri</h3>"+scenes.map(s=>"<div class='scene'><b>Sahne "+s.scene_number+" · "+s.duration_seconds+" sn — "+safe(s.title)+"</b><p>"+safe(s.visual_prompt)+"</p></div>").join("");
+ $("#export").disabled=false;$("#status").textContent=scenes.length+" sahne hazır. Hareketli videoyu dışa aktarabilirsin.";
+ }catch(e){$("#status").textContent=e.message}finally{b.disabled=false}
 });
-$("#voice").addEventListener("click",async()=>{
- if(!projectId)return;
- if(!confirm("Seslendirme üretimi sağlayıcı ücretine tabi olabilir. Devam edilsin mi?"))return;
- const b=$("#voice");b.disabled=true;$("#status").textContent="Seslendirme hazırlanıyor…";
- try{const r=await fetch("/api/projects/"+projectId+"/voice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmPaidGeneration:true})});if(!r.ok){const d=await r.json();throw new Error(d.error||"Ses üretilemedi.")}const blob=await r.blob();const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-studio-seslendirme.mp3";a.click();URL.revokeObjectURL(url);$("#status").textContent="Seslendirme MP3 olarak indirildi."}catch(e){$("#status").textContent=e.message}finally{b.disabled=false}
+function wrapText(ctx,text,x,y,maxWidth,lineHeight,maxLines=5){
+ const words=String(text).split(/\s+/);let line="",lines=[];
+ for(const word of words){const test=line?line+" "+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word}else line=test}
+ if(line)lines.push(line);lines.slice(0,maxLines).forEach((l,i)=>ctx.fillText(l,x,y+i*lineHeight));
+}
+function canvasStream(canvas,fps){return canvas.captureStream(fps)}
+$("#export").addEventListener("click",async()=>{
+ if(!scenes.length)return;const btn=$("#export");btn.disabled=true;$("#plan").disabled=true;
+ const vertical=$("#ratio").value==="9:16",canvas=$("#preview"),ctx=canvas.getContext("2d");
+ canvas.width=vertical?720:1280;canvas.height=vertical?1280:720;canvas.style.display="block";
+ if(!window.MediaRecorder||!canvas.captureStream){$("#status").textContent="Bu tarayıcı video kaydını desteklemiyor. Bilgisayarda Chrome veya Edge kullan.";btn.disabled=false;$("#plan").disabled=false;return}
+ const stream=canvasStream(canvas,24);let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm;codecs=vp8";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";
+ let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3500000})}catch(e){$("#status").textContent="Tarayıcı video kaydını başlatamadı.";btn.disabled=false;$("#plan").disabled=false;return}
+ const chunks=[];recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ const finished=new Promise(resolve=>{recorder.onstop=()=>resolve(new Blob(chunks,{type:"video/webm"}))});
+ recorder.start(500);const total=scenes.reduce((a,s)=>a+Number(s.duration_seconds),0);let global=0;
+ const draw=(scene,elapsed)=>{
+  const w=canvas.width,h=canvas.height;const progress=Math.min(1,elapsed/scene.duration_seconds);
+  const grad=ctx.createLinearGradient(0,0,w,h);grad.addColorStop(0,"#17162e");grad.addColorStop(1,"#102c32");ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+  const t=elapsed*0.45;ctx.globalAlpha=.18;ctx.fillStyle="#a18cff";ctx.beginPath();ctx.arc(w*.78+Math.sin(t)*35,h*.24,Math.min(w,h)*.17,0,Math.PI*2);ctx.fill();ctx.fillStyle="#62d9c3";ctx.beginPath();ctx.arc(w*.18,h*.78+Math.cos(t)*28,Math.min(w,h)*.12,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+  const pad=w*.1;ctx.textAlign="left";ctx.fillStyle="#8ee8d5";ctx.font="600 "+Math.round(w*.027)+"px system-ui";ctx.fillText("AI VIDEO STUDIO  /  SAHNE "+scene.scene_number,pad,h*.17);
+  ctx.fillStyle="#ffffff";ctx.font="700 "+Math.round(w*.065)+"px system-ui";wrapText(ctx,scene.title,pad,h*.32,w-pad*2,Math.round(w*.085),2);
+  ctx.fillStyle="#d6d9e8";ctx.font="400 "+Math.round(w*.035)+"px system-ui";wrapText(ctx,scene.visual_prompt,pad,h*.48,w-pad*2,Math.round(w*.055),6);
+  ctx.fillStyle="#ffffff22";ctx.fillRect(pad,h*.84,w-pad*2,8);ctx.fillStyle="#8ee8d5";ctx.fillRect(pad,h*.84,(w-pad*2)*progress,8);
+  ctx.fillStyle="#aeb5c9";ctx.font="400 "+Math.round(w*.022)+"px system-ui";ctx.fillText("SAHNE "+scene.scene_number+" / "+scenes.length,pad,h*.89);ctx.fillText("ÜCRETSİZ TASLAK",pad,h*.93);
+ };
+ try{
+  for(const scene of scenes){const duration=Math.max(1,Number(scene.duration_seconds)||5);const start=performance.now();while((performance.now()-start)/1000<duration){const elapsed=(performance.now()-start)/1000;draw(scene,elapsed);$("#status").textContent="Video hazırlanıyor… "+Math.min(99,Math.round(global/total*100))+"%";await new Promise(r=>setTimeout(r,1000/24))}global+=duration;draw(scene,duration)}
+  recorder.stop();const blob=await finished;stream.getTracks().forEach(t=>t.stop());const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-studio-taslak.webm";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  $("#status").textContent="Video taslağı indirildi. Dosya: WebM.";
+ }catch(e){try{recorder.stop()}catch{};$("#status").textContent="Video dışa aktarma sırasında hata oluştu: "+e.message}
+ finally{btn.disabled=false;$("#plan").disabled=false}
 });
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
-refreshConfig();
 </script></body></html>
