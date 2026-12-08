@@ -28,11 +28,11 @@ main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:cente
 <div class="actions"><button class="primary" id="create">✦ Video projesi oluştur</button><span class="status" id="status">Yeni projen için hazır.</span></div>
 <div class="result" id="result"></div>
 <div class="workflow" id="workflow" style="display:none;margin-top:16px">
-  <div class="actions"><button class="primary" id="plan">① Senaryo ve sahneleri oluştur</button><button class="primary" id="generate" disabled>② Videoları üret</button><button class="primary" id="voice" disabled>③ Seslendirmeyi oluştur</button></div>
-  <div class="hint" id="providerStatus">AI bağlantısı kontrol ediliyor…</div>
+  <div class="actions"><button class="primary" id="plan" disabled>① Ücretsiz senaryo motoru hazırlanıyor</button><button class="primary" id="generate" disabled>② Ücretsiz video motoru hazırlanıyor</button><button class="primary" id="voice" disabled>③ Ücretsiz ses motoru hazırlanıyor</button></div>
+  <div class="hint" id="providerStatus">Ücretli ve kredi tüketen tüm AI bağlantıları kapalı. Ücretsiz yerel üretim altyapısı henüz kurulmadı.</div>
   <div id="sceneList" style="margin-top:14px"></div>
 </div>
-<div class="notice">Not: Bu ilk sürüm proje taslağını ve mobil arayüzü hazırlar. Gerçek video, ses ve kurgu üretimi için güvenli sunucu tarafı sağlayıcı bağlantıları sıradaki geliştirme aşamasında eklenecek. Ücretli üretim, açık onay olmadan başlatılmaz.</div>
+<div class="notice">Ücretsiz kullanım ilkesi: Ücretli API, kredi tüketen servis veya abonelik bağlantısı kullanılmaz. Ücretsiz yerel üretim motoru tamamlanana kadar senaryo, video ve ses üretim düğmeleri kapalıdır. Bu sürüm henüz gerçek AI video üretmez.</div>
 </section>
 <section class="features">
 <div class="feature"><span class="icon">🎬</span><b>Sahne sahne üretim</b><p>Senaryonu sahnelere ayırmaya uygun proje yapısı.</p></div>
@@ -45,8 +45,7 @@ const $=s=>document.querySelector(s);
 let projectId=null, pollTimer=null;
 async function api(url,options={}){const r=await fetch(url,options);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"İşlem başarısız.");return d}
 async function refreshConfig(){
- try{const c=await api("/api/config");$("#providerStatus").textContent=c.textProviderConfigured?"Pollinations anahtarı bağlı. Senaryo, video ve ses istekleri kredi kullanabilir; video modeli ayrıca seçilmelidir.":"AI bağlantısı bekliyor: Render ortam değişkenlerine POLLINATIONS_API_KEY eklenmeli. Anahtar telefondaki tarayıcıya değil sunucuya eklenir."; }
- catch(e){$("#providerStatus").textContent=e.message}
+ $("#providerStatus").textContent="Ücretli sağlayıcılar güvenlik amacıyla devre dışı. Ücretsiz yerel üretim motoru hazırlanıyor.";
 }
 $("#create").addEventListener("click",async()=>{
  const prompt=$("#prompt").value.trim();if(prompt.length<8){$("#status").textContent="Önce video fikrini biraz daha anlat.";return}
