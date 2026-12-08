@@ -73,7 +73,7 @@ app.post("/api/projects/:id/plan-free", (req, res) => {
   if (!project) return res.status(404).json({ error: "Proje bulunamadı." });
 
   const normalizedPrompt = project.prompt.replace(/\s+/g, " ").trim();
-  const sceneCount = Math.min(8, Math.max(4, Math.ceil(project.duration / 12)));
+  const sceneCount = Math.min(75, Math.max(1, Math.ceil(project.duration / 8)));
   // Rule-based segmentation only; it is not an AI-written screenplay.
   let chunks = normalizedPrompt
     .split(/(?<=[.!?;])\s+|,\s+(?=(?:ve|sonra|ardından|derken|fakat|ancak)\b)/i)
@@ -81,10 +81,11 @@ app.post("/api/projects/:id/plan-free", (req, res) => {
     .filter(Boolean);
   if (chunks.length < sceneCount) {
     const words = normalizedPrompt.split(" ");
-    const perScene = Math.ceil(words.length / sceneCount);
-    chunks = Array.from({ length: sceneCount }, (_, i) =>
-      words.slice(i * perScene, Math.min(words.length, (i + 1) * perScene)).join(" ")
-    ).filter(Boolean);
+    chunks = Array.from({ length: sceneCount }, (_, i) => {
+      const from = Math.floor(i * words.length / sceneCount);
+      const to = Math.floor((i + 1) * words.length / sceneCount);
+      return words.slice(from, to).join(" ") || normalizedPrompt;
+    });
   } else if (chunks.length > sceneCount) {
     chunks = Array.from({ length: sceneCount }, (_, i) => {
       const from = Math.floor(i * chunks.length / sceneCount);
@@ -102,7 +103,7 @@ app.post("/api/projects/:id/plan-free", (req, res) => {
     storybook: "Hikâye kitabı / suluboya illüstrasyonu"
   };
   const styleLabel = styleLabels[project.visualStyle] || styleLabels.auto;
-  const actualSceneCount = chunks.length;
+  const actualSceneCount = sceneCount;
   const base = Math.floor(project.duration / actualSceneCount);
   let remainder = project.duration - base * actualSceneCount;
   project.scenes = chunks.map((text, i) => ({
@@ -111,7 +112,7 @@ app.post("/api/projects/:id/plan-free", (req, res) => {
     title: ["Giriş", "Hikâyenin başlangıcı", "İlk gelişme", "Yeni bir an", "Dönüm noktası", "Sonuç", "Kapanış", "Final"][i] || `Sahne ${i + 1}`,
     visual_style: project.visualStyle,
     visual_style_description: styleLabel,
-    visual_prompt: text + " Görsel stil: " + styleLabel + ". Aynı karakter tasarımını ve kıyafetleri tüm sahnelerde koru.",
+    visual_prompt: text + " Görsel stil: " + styleLabel + ". Bu, toplam " + actualSceneCount + " kliplik videonun " + (i + 1) + ". klibidir. Aynı karakter tasarımını, yüzü ve kıyafetleri tüm kliplerde koru. Bu klipte farklı bir kamera planı ve doğal hareket kullan.",
     narration: text,
     character_continuity: "Karakterlerin yüzü, yaşı, kıyafeti, renkleri ve ayırt edici özellikleri sahneler boyunca değişmemeli.",
     camera_direction: "Hikâyeye uygun plan, kamera açısı ve hareketi belirlenmeli.",
@@ -418,7 +419,7 @@ async function assembleProjectMp4(project, job) {
     } else {
       args.push("-map","0:v:0","-map","0:a?");
     }
-    args.push("-vf","subtitles=" + srtFile.replace(/\\/g,"\\\\").replace(/:/g,"\\:"),"-c:v","libx264","-preset","ultrafast","-crf","22","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-shortest","-movflags","+faststart",outputFile);
+    args.push("-vf","subtitles=" + srtFile.replace(/\\/g,"\\\\").replace(/:/g,"\\:"),"-c:v","libx264","-preset","ultrafast","-crf","22","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",outputFile);
     await runFfmpeg(args);
     const stat = await fs.stat(outputFile);
     job.filePath = outputFile;
