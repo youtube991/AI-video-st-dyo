@@ -83,8 +83,8 @@ function srtTime(seconds){
 }
 $("#srt").addEventListener("click",()=>{
  let cursor=0,items=[];
- scenes.forEach((scene,i)=>{const start=cursor;cursor+=Number(scene.duration_seconds)||0;const text=String(scene.narration||scene.visual_prompt||"").trim();if(text)items.push((items.length+1)+"\\n"+srtTime(start)+" --> "+srtTime(cursor)+"\\n"+text)});
- const blob=new Blob([items.join("\\n\\n")],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-altyazi.srt";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ scenes.forEach((scene,i)=>{const start=cursor;cursor+=Number(scene.duration_seconds)||0;const text=String(scene.narration||scene.visual_prompt||"").trim();if(text)items.push((items.length+1)+"\n"+srtTime(start)+" --> "+srtTime(cursor)+"\n"+text)});
+ const blob=new Blob([items.join("\n\n")],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-video-altyazi.srt";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 });
 $("#export").addEventListener("click",async()=>{
  if(!scenes.length)return;const btn=$("#export");btn.disabled=true;$("#plan").disabled=true;
@@ -121,7 +121,7 @@ $("#export").addEventListener("click",async()=>{
   if($("#captionsOn").checked && scene.narration){
   const captionText=String(scene.narration);
   ctx.font="600 "+Math.round(w*.029)+"px system-ui";
-  const words=captionText.split(/\\s+/);let lines=[],line="";
+  const words=captionText.split(/\s+/);let lines=[],line="";
   for(const word of words){const test=line?line+" "+word:word;if(ctx.measureText(test).width>w-pad*2-36&&line){lines.push(line);line=word}else line=test}
   if(line)lines.push(line);const shown=lines.slice(0,2);
   const boxY=h*.70, boxH=Math.round(w*.12);
