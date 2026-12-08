@@ -1,0 +1,17 @@
+{
+  "name": "AI Video Studio",
+  "short_name": "AI Video",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c0d14",
+  "theme_color": "#10111b",
+  "description": "Yapay zekâ video üretim stüdyosu",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
