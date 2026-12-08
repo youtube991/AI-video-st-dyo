@@ -38,8 +38,10 @@ app.get("/api/config", (_req, res) => res.json({
   audioGenerationReady: true,
   speechGenerationReady: true,
   speechProvider: "Microsoft Edge Read Aloud (Edge TTS)",
-  musicGenerationReady: false,
-  soundEffectsGenerationReady: false,
+  musicGenerationReady: true,
+  musicProvider: "Original procedural soundtrack generated locally with FFmpeg; no API or credits",
+  soundEffectsGenerationReady: true,
+  soundEffectsProvider: "Automatic scene-aware synthesized effects generated locally with FFmpeg; no API or credits",
   imageGenerationReady: false,
   videoGenerationReady: Boolean(process.env.AGNES_API_KEY)
 }));
