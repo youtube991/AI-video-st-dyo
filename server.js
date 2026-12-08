@@ -421,7 +421,17 @@ async function assembleProjectMp4(project, job) {
     }
     if (job.captions !== false && subtitleLines.length) args.push("-vf","subtitles=" + srtFile.replace(/\\/g,"\\\\").replace(/:/g,"\\:"));
     args.push("-c:v","libx264","-preset","ultrafast","-crf","22","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",outputFile);
-    await runFfmpeg(args);
+    try {
+      await runFfmpeg(args);
+    } catch (renderError) {
+      if (job.captions === false || !subtitleLines.length || !/No such filter.*subtitles|subtitles.*not found|libass/i.test(renderError.message)) throw renderError;
+      const vfIndex = args.indexOf("-vf");
+      if (vfIndex < 0) throw renderError;
+      args.splice(vfIndex, 2);
+      args.splice(vfIndex, 0, "-i", srtFile, "-map", String(audioFiles.length + 1) + ":s:0", "-c:s", "mov_text");
+      job.message = "Altyazı MP4 içine ayrı altyazı izi olarak ekleniyor.";
+      await runFfmpeg(args);
+    }
     const stat = await fs.stat(outputFile);
     job.filePath = outputFile;
     job.workDir = workDir;
