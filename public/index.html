@@ -145,88 +145,62 @@ $("#srt").addEventListener("click",()=>{
 $("#assembleAI").addEventListener("click", async () => {
   const button = $("#assembleAI");
   button.disabled = true;
-  const canvas = $("#preview");
-  const ctx = canvas.getContext("2d");
-  const vertical = $("#ratio").value === "9:16";
-  canvas.width = vertical ? 720 : 1280;
-  canvas.height = vertical ? 1280 : 720;
-  canvas.style.display = "block";
-  if (!window.MediaRecorder || !canvas.captureStream) {
-    $("#aiStatus").textContent = "Bu tarayıcı gerçek klipleri birleştirmeyi desteklemiyor.";
-    button.disabled = false;
-    return;
-  }
-  let audioContext;
-  let recorder;
-  let stream;
+  $("#aiStatus").textContent = "Otomatik MP4 montajı başlatılıyor…";
   try {
-    audioContext = new (window.AudioContext || window.webkitAudioContext)();
-    await audioContext.resume();
-    const audioOut = audioContext.createMediaStreamDestination();
-    stream = canvas.captureStream(24);
-    audioOut.stream.getAudioTracks().forEach(track => stream.addTrack(track));
-    let mime = "video/mp4";
-    if (!MediaRecorder.isTypeSupported(mime)) mime = "video/webm;codecs=vp9";
-    if (!MediaRecorder.isTypeSupported(mime)) mime = "video/webm";
-    recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
-    const chunks = [];
-    recorder.ondataavailable = event => { if (event.data && event.data.size) chunks.push(event.data); };
-    const finished = new Promise(resolve => { recorder.onstop = () => resolve(new Blob(chunks, { type: mime })); });
-    recorder.start(500);
-    const generation = await api("/api/projects/" + projectId + "/generation");
-    const clips = generation.generation.clips || [];
-    for (let i = 0; i < clips.length; i++) {
-      $("#aiStatus").textContent = "Gerçek AI klipleri birleştiriliyor… " + (i + 1) + "/" + clips.length;
-      const video = document.createElement("video");
-      video.playsInline = true;
-      video.preload = "auto";
-      video.src = "/api/projects/" + projectId + "/clips/" + i;
-      await new Promise((resolve, reject) => {
-        video.onloadedmetadata = resolve;
-        video.onerror = () => reject(new Error("Sahne " + (i + 1) + " videosu yüklenemedi."));
-        video.load();
-      });
-      const source = audioContext.createMediaElementSource(video);
-      source.connect(audioOut);
-      await video.play();
-      await new Promise((resolve, reject) => {
-        const draw = () => {
-          if (video.error) return reject(new Error("Video oynatılamadı."));
-          if (video.ended) return resolve();
-          ctx.fillStyle = "#000";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
-          const width = video.videoWidth * scale;
-          const height = video.videoHeight * scale;
-          ctx.drawImage(video, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
-          requestAnimationFrame(draw);
-        };
-        requestAnimationFrame(draw);
-      });
-      source.disconnect();
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-    }
-    recorder.stop();
-    const blob = await finished;
-    stream.getTracks().forEach(track => track.stop());
-    await audioContext.close();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    const extension = mime.includes("mp4") ? "mp4" : "webm";
-    link.download = "ai-video-studio-gercek-video." + extension;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    $("#aiStatus").textContent = "Gerçek AI sahneleri tek videoda birleştirildi ve indirildi (" + extension.toUpperCase() + ").";
+    await api("/api/projects/" + projectId + "/assemble", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const poll = async () => {
+      try {
+        const result = await api("/api/projects/" + projectId + "/assemble");
+        const job = result.export;
+        $("#aiStatus").textContent = job.message + " (" + (job.progress || 0) + "%)";
+        if (job.status === "completed") {
+          const link = document.createElement("a");
+          link.href = result.downloadUrl;
+          link.textContent = "MP4 videonu indir";
+          link.className = "primary";
+          link.style.display = "inline-block";
+          link.style.textDecoration = "none";
+          link.style.marginTop = "10px";
+          $("#aiClips").appendChild(link);
+          $("#aiStatus").textContent = "Tamamlandı: MP4, seslendirme ve altyazılar hazır.";
+          button.disabled = false;
+          return;
+        }
+        if (job.status === "failed") {
+          $("#aiStatus").textContent = "Montaj hatası: " + (job.error || "Bilinmeyen hata");
+          button.disabled = false;
+          return;
+        }
+        setTimeout(poll, 4000);
+      } catch (error) {
+        $("#aiStatus").textContent = error.message;
+        button.disabled = false;
+      }
+    };
+    poll();
   } catch (error) {
-    if (recorder && recorder.state !== "inactive") recorder.stop();
-    if (stream) stream.getTracks().forEach(track => track.stop());
-    if (audioContext) { try { await audioContext.close(); } catch {} }
-    $("#aiStatus").textContent = "Birleştirme hatası: " + error.message;
+    $("#aiStatus").textContent = error.message;
+    button.disabled = false;
+  }
+});
+document.addEventListener("click", async event => {
+  const button = event.target.closest(".speak-scene");
+  if (!button || !projectId) return;
+  const index = Number(button.dataset.index);
+  button.disabled = true;
+  button.textContent = "Ses oluşturuluyor…";
+  try {
+    const result = await api("/api/projects/" + projectId + "/tts/" + index, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voice: $("#voiceChoice").value })
+    });
+    $("#sceneAudio" + index).innerHTML = "<audio controls src='" + safe(result.audioUrl) + "'></audio>";
+    button.textContent = "Sahne seslendirildi";
+  } catch (error) {
+    button.textContent = "Tekrar dene";
+    $("#aiStatus").textContent = error.message;
+  } finally {
     button.disabled = false;
   }
 });
