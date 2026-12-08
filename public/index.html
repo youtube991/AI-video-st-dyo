@@ -52,7 +52,8 @@ main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:cente
 </section>
 </main>
 <script>
-const $=s=>document.querySelector(s);
+// DOM/jQuery uyumluluk katmanı: eski çağrılardaki $(selector).text(...) kullanımını destekler.
+const $=s=>{const el=document.querySelector(s);if(el&&typeof el.text!=="function"){el.text=function(value){if(arguments.length){this.textContent=value;return this;}return this.textContent;};}return el;};
 let projectId=null, scenes=[];
 async function api(url,options={}){const r=await fetch(url,options);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"İşlem başarısız.");return d}
 function safe(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
