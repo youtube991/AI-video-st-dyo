@@ -258,9 +258,17 @@ app.get("/api/projects/:id/generation", async (req, res) => {
     state.updatedAt = new Date().toISOString();
     res.json({ generation: state, totalScenes: project.scenes.length });
   } catch (error) {
-    state.status = error.status === 503 ? "queue_full" : "failed";
-    state.error = error.message;
+    const temporaryBusy = error.status === 503 && /queue_full|busy/i.test(JSON.stringify(error.data || {}) + error.message);
     state.updatedAt = new Date().toISOString();
+    if (temporaryBusy && state.currentVideoId) {
+      // The task was already accepted; a busy status poll must never trigger a duplicate submission.
+      state.status = "generating";
+      state.pollWarning = "Agnes durum sorgusu geçici olarak yoğun. Mevcut video görevi korunuyor; tekrar sorgulanacak.";
+      res.json({ generation: state, totalScenes: project.scenes.length });
+      return;
+    }
+    state.status = "failed";
+    state.error = error.message;
     res.status(error.status || 502).json({ generation: state, error: state.error, totalScenes: project.scenes.length });
   }
 });
