@@ -383,7 +383,7 @@ async function assembleProjectMp4(project, job) {
     job.progress = 42;
     job.message = "Sahneler birleştirildi; konuşma sesleri hazırlanıyor.";
     const audioFiles = [];
-    const voice = project.language === "en" ? "en-US-JennyNeural" : "tr-TR-AhmetNeural";
+    const voice = ttsVoices[job.voice] ? job.voice : (project.language === "en" ? "en-US-JennyNeural" : "tr-TR-AhmetNeural");
     let offsetMs = 0;
     const subtitleLines = [];
     for (let i = 0; i < project.scenes.length; i++) {
@@ -419,7 +419,8 @@ async function assembleProjectMp4(project, job) {
     } else {
       args.push("-map","0:v:0","-map","0:a?");
     }
-    args.push("-vf","subtitles=" + srtFile.replace(/\\/g,"\\\\").replace(/:/g,"\\:"),"-c:v","libx264","-preset","ultrafast","-crf","22","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",outputFile);
+    if (job.captions !== false && subtitleLines.length) args.push("-vf","subtitles=" + srtFile.replace(/\\/g,"\\\\").replace(/:/g,"\\:"));
+    args.push("-c:v","libx264","-preset","ultrafast","-crf","22","-pix_fmt","yuv420p","-c:a","aac","-b:a","160k","-movflags","+faststart",outputFile);
     await runFfmpeg(args);
     const stat = await fs.stat(outputFile);
     job.filePath = outputFile;
@@ -445,7 +446,8 @@ app.post("/api/projects/:id/assemble", (req, res) => {
   if (project.aiGeneration?.status !== "completed") return res.status(409).json({ error: "Önce tüm gerçek AI sahnelerinin üretimi tamamlanmalı." });
   const existing = exports.get(project.id);
   if (existing && ["queued","processing","completed"].includes(existing.status)) return res.status(202).json({ export: existing });
-  const job = { id: crypto.randomUUID(), status: "queued", progress: 0, message: "Otomatik video montajı sıraya alındı.", createdAt: new Date().toISOString() };
+  const requestedVoice = String(req.body?.voice || "tr-TR-AhmetNeural");
+  const job = { id: crypto.randomUUID(), status: "queued", progress: 0, voice: Object.hasOwn(ttsVoices, requestedVoice) ? requestedVoice : "tr-TR-AhmetNeural", captions: req.body?.captions !== false, message: "Otomatik video montajı sıraya alındı.", createdAt: new Date().toISOString() };
   exports.set(project.id, job);
   setImmediate(() => assembleProjectMp4(project, job));
   res.status(202).json({ export: job });
