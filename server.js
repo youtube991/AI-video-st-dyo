@@ -541,7 +541,7 @@ async function assembleProjectMp4(project, job) {
       const vfIndex = args.indexOf("-vf");
       if (vfIndex < 0) throw renderError;
       args.splice(vfIndex, 2);
-      args.splice(vfIndex, 0, "-i", srtFile, "-map", String(audioFiles.length + 1) + ":s:0", "-c:s", "mov_text");
+      args.splice(vfIndex, 0, "-i", srtFile, "-map", String(audioFiles.length + effectFiles.length + 2) + ":s:0", "-c:s", "mov_text");
       job.message = "Altyazı MP4 içine ayrı altyazı izi olarak ekleniyor.";
       await runFfmpeg(args);
     }
