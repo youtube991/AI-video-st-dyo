@@ -75,7 +75,7 @@ app.post("/api/projects/:id/plan-free", (req, res) => {
   if (!project) return res.status(404).json({ error: "Proje bulunamadı." });
 
   const normalizedPrompt = project.prompt.replace(/\s+/g, " ").trim();
-  const sceneCount = Math.min(75, Math.max(1, Math.ceil(project.duration / 8)));
+  const sceneCount = Math.min(75, Math.max(1, Math.ceil(project.duration / 5)));
   // Rule-based segmentation only; it is not an AI-written screenplay.
   let chunks = normalizedPrompt
     .split(/(?<=[.!?;])\s+|,\s+(?=(?:ve|sonra|ardından|derken|fakat|ancak)\b)/i)
