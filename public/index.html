@@ -147,7 +147,7 @@ $("#assembleAI").addEventListener("click", async () => {
   button.disabled = true;
   $("#aiStatus").textContent = "Otomatik MP4 montajı başlatılıyor…";
   try {
-    await api("/api/projects/" + projectId + "/assemble", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    await api("/api/projects/" + projectId + "/assemble", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice: $("#voiceChoice").value, captions: $("#captionsOn").checked }) });
     const poll = async () => {
       try {
         const result = await api("/api/projects/" + projectId + "/assemble");
