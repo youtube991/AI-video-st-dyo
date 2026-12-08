@@ -29,7 +29,11 @@ main{max-width:900px;margin:30px auto;padding:0 18px 60px}.hero{text-align:cente
 <div class="actions"><button class="primary" id="create">✦ Video projesi oluştur</button><span class="status" id="status">Ücretsiz taslak motoru hazır.</span></div>
 <div class="result" id="result"></div>
 <div id="workflow" style="display:none;margin-top:16px">
-<div class="actions"><button class="primary" id="plan">① Sahne taslağını oluştur</button><button class="secondary" id="export" disabled>② Hareketli videoyu dışa aktar</button></div>
+<div class="actions"><button class="primary" id="plan">① Sahne taslağını oluştur</button></div>
+<div class="actions"><button class="primary" id="generateAI" disabled>② Gerçek AI videosunu üret</button><span class="status" id="aiStatus">Gerçek video motoru anahtar bekliyor.</span></div>
+<div id="aiClips" class="result" style="display:none"></div>
+<div class="hint">Gerçek üretim Agnes AI'nin ücretsiz 720p Flash video modeliyle yapılır. Her sahne 4–12 saniyelik gerçek hareketli klip olarak üretilir. Üretim için AGNES_API_KEY gerekir; ücretsiz ortak kuyrukta bekleme olabilir.</div>
+<div class="actions"><button class="secondary" id="export" disabled>Eski metin taslağı (AI video değildir)</button></div>
 <div class="hint" style="margin-top:12px">Otomatik seslendirme ve müzik üretimi henüz etkin değil. Kullanıcıdan dosya yüklemesi istenmez.</div>
 <div class="actions" style="margin-top:12px">
 <label style="display:flex;gap:8px;align-items:center;color:var(--muted)"><input id="captionsOn" type="checkbox" checked> Videoda altyazıları göster</label>
@@ -64,8 +68,61 @@ $("#plan").addEventListener("click",async()=>{
  if(!projectId)return;const b=$("#plan");b.disabled=true;$("#status").textContent="Ücretsiz sahne planı hazırlanıyor…";
  try{const p=await api("/api/projects/"+projectId+"/plan-free",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});scenes=p.scenes;
  $("#sceneList").innerHTML="<h3>Video sahneleri</h3>"+scenes.map(s=>"<div class='scene'><b>Sahne "+s.scene_number+" · "+s.duration_seconds+" sn — "+safe(s.title)+"</b><p>"+safe(s.visual_prompt)+"</p></div>").join("");
- $("#export").disabled=false;$("#srt").disabled=false;$("#status").textContent=scenes.length+" sahne hazır. Hareketli videoyu dışa aktarabilirsin.";
+ $("#export").disabled=false;$("#generateAI").disabled=false;$("#srt").disabled=false;$("#status").textContent=scenes.length+" sahne hazır. Gerçek AI video üretimini başlatabilirsin.";
  }catch(e){$("#status").textContent=e.message}finally{b.disabled=false}
+});
+
+let aiPollTimer = null;
+async function refreshAiGeneration() {
+  if (!projectId) return;
+  try {
+    const data = await api("/api/projects/" + projectId + "/generation");
+    const g = data.generation;
+    const clips = g.clips || [];
+    $("#aiStatus").textContent = g.status === "completed"
+      ? "Gerçek AI videoları tamamlandı: " + clips.length + " sahne."
+      : "Gerçek AI video üretiliyor · " + clips.length + "/" + data.totalScenes + " sahne tamamlandı.";
+    if (clips.length) {
+      $("#aiClips").style.display = "block";
+      $("#aiClips").innerHTML = "<b>Gerçek AI video klipleri</b>" + clips.map(c =>
+        "<div class='scene'><b>Sahne " + c.sceneNumber + " tamamlandı</b><p><a href='" + safe(c.videoUrl) + "' target='_blank' rel='noopener'>Gerçek AI videosunu aç / indir</a></p></div>"
+      ).join("");
+    }
+    if (g.status === "completed") {
+      $("#generateAI").disabled = false;
+      $("#generateAI").textContent = "AI üretimi tamamlandı";
+      return;
+    }
+    if (g.status === "failed" || g.status === "queue_full") {
+      $("#aiStatus").textContent = g.error || "Üretim durdu.";
+      $("#generateAI").disabled = false;
+      $("#generateAI").textContent = g.status === "queue_full" ? "Kuyruk için yeniden dene" : "Yeniden dene";
+      return;
+    }
+    aiPollTimer = setTimeout(refreshAiGeneration, 20000);
+  } catch (e) {
+    $("#aiStatus").textContent = e.message;
+    $("#generateAI").disabled = false;
+  }
+}
+$("#generateAI").addEventListener("click", async () => {
+  if (!projectId || !scenes.length) return;
+  const button = $("#generateAI");
+  button.disabled = true;
+  button.textContent = "Gerçek AI üretimi başlatılıyor…";
+  $("#aiStatus").textContent = "Ücretsiz AI video sağlayıcısına bağlanılıyor…";
+  if (aiPollTimer) clearTimeout(aiPollTimer);
+  try {
+    await api("/api/projects/" + projectId + "/generate-ai", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}"
+    });
+    $("#aiStatus").textContent = "İlk sahne kuyruğa gönderildi. Bu işlem birkaç dakika sürebilir.";
+    await refreshAiGeneration();
+  } catch (e) {
+    $("#aiStatus").textContent = e.message;
+    button.disabled = false;
+    button.textContent = e.message.includes("AGNES_API_KEY") ? "API anahtarı gerekli" : "Tekrar dene";
+  }
 });
 function wrapText(ctx,text,x,y,maxWidth,lineHeight,maxLines=5){
  const words=String(text).split(/\s+/);let line="",lines=[];
