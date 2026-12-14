@@ -9,11 +9,13 @@ import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import ffmpegPath from "ffmpeg-static";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
+import { createFreeVideoJob, getFreeVideoJob, getFreeVideoEngineStatus } from "./free-video-engine.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3000;
 app.use(express.json({ limit: "1mb" }));
+app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "public", "chat.html")));
 app.use(express.static(path.join(__dirname, "public")));
 
 const projects = new Map();
@@ -606,6 +608,24 @@ app.get("/api/projects/:id", (req, res) => {
   const project = projects.get(req.params.id);
   if (!project) return res.status(404).json({ error: "Proje bulunamadı." });
   res.json(project);
+});
+
+
+app.get("/api/free-video/status", (_req, res) => res.json(getFreeVideoEngineStatus()));
+
+app.post("/api/free-video/jobs", (req, res) => {
+  try {
+    const job = createFreeVideoJob(req.body || {});
+    res.status(202).json(job);
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.message || "Video işi başlatılamadı." });
+  }
+});
+
+app.get("/api/free-video/jobs/:id", (req, res) => {
+  const job = getFreeVideoJob(req.params.id);
+  if (!job) return res.status(404).json({ error: "Video görevi bulunamadı. Sunucu yeniden başladıysa görev belleği sıfırlanmış olabilir." });
+  res.json(job);
 });
 
 app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
