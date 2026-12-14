@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="description" content="Yazdığın komutları 15 saniyelik yapay zekâ videolarına dönüştür.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>AI Video Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2d;--panel2:#18233a;--line:#283752;--text:#f5f7ff;--muted:#9ba9c2;--accent:#a78bfa;--mint:#5eead4;--danger:#fda4af}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% -20%,#34245d 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+header{height:66px;border-bottom:1px solid #ffffff12;display:flex;align-items:center;justify-content:space-between;padding:0 max(18px,calc((100vw - 860px)/2));position:sticky;top:0;background:#0b1020eF;backdrop-filter:blur(14px);z-index:5}
+.brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:.1px}.logo{width:36px;height:36px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--mint));display:grid;place-items:center;color:#101426;font-weight:950}
+.free{font-size:12px;color:#b9fff1;border:1px solid #276c68;border-radius:99px;padding:5px 10px}
+main{max-width:820px;margin:0 auto;padding:28px 16px 130px}
+.intro{text-align:center;margin:16px auto 25px}.intro h1{font-size:clamp(28px,6vw,43px);line-height:1.12;letter-spacing:-1.2px;margin:0 0 10px}.intro p{color:var(--muted);margin:0}
+.settings{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:20px 0}
+.ratio{border:1px solid var(--line);border-radius:12px;padding:9px 14px;background:#111a2d;color:var(--muted);font:inherit;cursor:pointer}
+.ratio[aria-pressed="true"]{border-color:#8b78d9;background:#292447;color:#fff}
+.duration{border:1px solid var(--line);border-radius:12px;padding:9px 14px;color:#d8d3ff;background:#1b1c38;font-size:13px}
+.chat{display:flex;flex-direction:column;gap:14px;min-height:250px}
+.welcome{border:1px solid var(--line);border-radius:18px;padding:18px;background:linear-gradient(145deg,#17223a,#11192b)}
+.welcome b{display:block;margin-bottom:4px}.welcome p{margin:0;color:var(--muted);font-size:14px}
+.message{max-width:88%;padding:13px 15px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.message.user{align-self:flex-end;background:#302754;border:1px solid #5a4a8c;border-bottom-right-radius:5px}
+.message.assistant{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:5px}
+.message small{display:block;color:var(--muted);font-size:12px;margin-top:7px}
+.statusline{display:flex;align-items:center;gap:9px;color:#c8c4ff;font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 12px #5eead488;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.video-card{width:min(100%,620px);border:1px solid var(--line);border-radius:16px;padding:10px;background:#090e1b;margin-top:12px}
+video{display:block;width:100%;max-height:65vh;background:#05070c;border-radius:10px}
+.video-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
+.video-actions a{color:#e7e1ff;text-decoration:none;border:1px solid #62558f;background:#292447;border-radius:10px;padding:9px 12px;font-weight:650}
+.composer-wrap{position:fixed;bottom:0;left:0;right:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,#0b1020 18%);z-index:4}
+.composer{max-width:820px;margin:0 auto;display:flex;gap:10px;align-items:flex-end;border:1px solid #3b4560;background:#151d30;border-radius:18px;padding:9px;box-shadow:0 10px 45px #0008}
+textarea{flex:1;min-height:48px;max-height:150px;resize:vertical;border:0;outline:0;background:transparent;color:var(--text);font:inherit;padding:11px 8px}
+textarea::placeholder{color:#8492ab}
+.send{border:0;border-radius:13px;background:linear-gradient(120deg,var(--accent),var(--mint));color:#111827;font-weight:850;padding:0 17px;min-height:48px;cursor:pointer}
+.send:disabled{opacity:.45;cursor:wait}
+.footer-note{text-align:center;color:#7f8ca5;font-size:11px;margin:9px auto 0;max-width:820px}
+.error{color:var(--danger)!important}
+@media(max-width:560px){header{height:58px;padding:0 14px}.free{font-size:11px}main{padding:18px 12px 130px}.intro{margin:14px auto 18px}.message{max-width:94%}.composer{border-radius:16px}.send{padding:0 14px}.welcome{padding:15px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">AI</div><span>AI Video Studio</span></div><span class="free">ÜCRETSİZ MOD</span></header>
+<main>
+<section class="intro"><h1>Fikrini 15 saniyelik videoya dönüştür.</h1><p>Komutunu sohbete yaz. Yapay zekâ sahneyi oluştursun.</p></section>
+<div class="settings" role="group" aria-label="Video formatı">
+<button class="ratio" id="vertical" aria-pressed="true">▯ Dikey 9:16</button>
+<button class="ratio" id="horizontal" aria-pressed="false">▭ Yatay 16:9</button>
+<span class="duration">15 saniye · MP4</span>
+</div>
+<section class="chat" id="chat" aria-live="polite">
+<div class="welcome"><b>Merhaba! Nasıl bir video oluşturalım?</b><p>Örneğin: “Yağmurlu bir İstanbul sokağında yürüyen küçük turuncu bir kedi. Sinematik kamera hareketi, gerçekçi ışıklar.”</p></div>
+</section>
+</main>
+<div class="composer-wrap">
+<form class="composer" id="form">
+<textarea id="prompt" rows="1" maxlength="2500" placeholder="Video fikrini buraya yaz..." required></textarea>
+<button class="send" id="send" type="submit">Üret ↑</button>
+</form>
+<div class="footer-note">MiniMax H3 · Hugging Face ZeroGPU · Ücretsiz ortak GPU kuyruğu ve günlük kullanım kotası olabilir.</div>
+</div>
+<script>
+const chat=document.getElementById("chat");
+const promptInput=document.getElementById("prompt");
+const sendButton=document.getElementById("send");
+let aspectRatio="9:16";
+let busy=false;
+
+function addMessage(text,kind="assistant"){
+  const node=document.createElement("div");
+  node.className="message "+kind;
+  node.textContent=text;
+  chat.appendChild(node);
+  node.scrollIntoView({behavior:"smooth",block:"nearest"});
+  return node;
+}
+function setRatio(value){
+  aspectRatio=value;
+  document.getElementById("vertical").setAttribute("aria-pressed",String(value==="9:16"));
+  document.getElementById("horizontal").setAttribute("aria-pressed",String(value==="16:9"));
+}
+document.getElementById("vertical").addEventListener("click",()=>setRatio("9:16"));
+document.getElementById("horizontal").addEventListener("click",()=>setRatio("16:9"));
+
+async function requestJSON(url,options){
+  const response=await fetch(url,options);
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Sunucu isteği başarısız.");
+  return data;
+}
+function showVideo(message,job){
+  const card=document.createElement("div");
+  card.className="video-card";
+  const video=document.createElement("video");
+  video.controls=true;
+  video.playsInline=true;
+  video.preload="metadata";
+  video.src=job.videoUrl;
+  const meta=document.createElement("div");
+  meta.style.cssText="color:#aebbd2;font-size:12px;margin-top:8px";
+  meta.textContent="15 saniye · "+job.aspectRatio+" · MiniMax H3";
+  const actions=document.createElement("div");
+  actions.className="video-actions";
+  const open=document.createElement("a");
+  open.href=job.videoUrl;open.target="_blank";open.rel="noopener";open.textContent="Videoyu aç / indir";
+  actions.appendChild(open);
+  card.append(video,meta,actions);
+  message.appendChild(card);
+  video.scrollIntoView({behavior:"smooth",block:"center"});
+}
+async function watchJob(jobId,message){
+  const started=Date.now();
+  while(Date.now()-started<25*60*1000){
+    await new Promise(resolve=>setTimeout(resolve,5000));
+    const job=await requestJSON("/api/free-video/jobs/"+encodeURIComponent(jobId));
+    if(job.status==="completed"){
+      message.textContent="Videon hazır. Aşağıdan izleyebilir veya indirebilirsin.";
+      showVideo(message,job);
+      sendButton.disabled=false;busy=false;promptInput.focus();
+      return;
+    }
+    if(job.status==="failed"){
+      message.textContent="Video üretilemedi: "+(job.error||"Bilinmeyen hata");
+      message.classList.add("error");
+      sendButton.disabled=false;busy=false;
+      return;
+    }
+    let detail="Ücretsiz GPU sırası bekleniyor...";
+    if(job.status==="connecting")detail="Video motoruna bağlanılıyor...";
+    if(job.status==="generating")detail="Yapay zekâ videoyu oluşturuyor. Bu işlem birkaç dakika sürebilir...";
+    if(Number.isFinite(job.queuePosition))detail+=" Sıradaki konum: "+job.queuePosition+".";
+    message.textContent=detail;
+  }
+  message.textContent="İşlem 25 dakikadır tamamlanmadı. Sunucu tarafında görev devam ediyor olabilir; sayfayı yenileyip tekrar kontrol et.";
+  message.classList.add("error");
+  sendButton.disabled=false;busy=false;
+}
+document.getElementById("form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(busy)return;
+  const text=promptInput.value.trim();
+  if(text.length<8){promptInput.focus();return;}
+  busy=true;sendButton.disabled=true;
+  addMessage(text,"user");
+  promptInput.value="";
+  const status=addMessage("Video motoruna bağlanılıyor...");
+  try{
+    const job=await requestJSON("/api/free-video/jobs",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({prompt:text,aspectRatio})
+    });
+    await watchJob(job.id,status);
+  }catch(error){
+    status.textContent="Hata: "+error.message;
+    status.classList.add("error");
+    sendButton.disabled=false;busy=false;
+  }
+});
+promptInput.addEventListener("keydown",event=>{
+  if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();document.getElementById("form").requestSubmit();}
+});
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
